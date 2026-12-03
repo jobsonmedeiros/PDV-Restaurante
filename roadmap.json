@@ -1,0 +1,192 @@
+{
+  "projeto": "PDV Restaurante Bessa",
+  "versao": "2.2-ptbr",
+  "ambiente": {
+    "sistema_operacional": "Servidor Local Windows 10/11 + Dispositivos na Rede Wi-Fi Local",
+    "tecnologias": [
+      "Next.js 16 (App Router + Server Actions)",
+      "React 19",
+      "TypeScript",
+      "Tailwind CSS",
+      "PostgreSQL Local (Serviço do Windows)",
+      "Prisma ORM 8 (src/prisma/contract.prisma)"
+    ]
+  },
+  "regras_de_execucao_ia": [
+    "Ler obrigatoriamente AGENTS.md e docs/requisitos.md antes de executar qualquer tarefa.",
+    "Executar estritamente UMA tarefa por vez (apenas o ID solicitado) para economizar contexto e tokens.",
+    "Respeitar a Clean Architecture em 4 camadas (src/domain, src/application, src/infrastructure, src/presentation e src/app).",
+    "Nomear TODOS os modelos, colunas, variáveis e funções criadas em português.",
+    "Armazenar TODOS os valores monetários como números inteiros em centavos (Int no PostgreSQL).",
+    "Evitar elementos <select> nativos em áreas de ação rápida e nunca usar window.alert() ou window.prompt().",
+    "Operação local-first: usar apenas pacotes e arquivos locais (sem CDN externa).",
+    "Atualizar o campo 'status' de 'pendente' para 'concluido' neste JSON logo após finalizar cada tarefa."
+  ],
+  "regras_de_negocio": {
+    "RN01": "Apenas perfis CAIXA e GERENTE podem operar o caixa (PDV). Toda comanda exige identificação válida no fechamento (Nº da Comanda de Papel no modo papel, ou Mesa/Cliente no modo salão). Pagamentos mistos são permitidos com confirmação manual do caixa.",
+    "RN02": "Gerar código sequencial diário atômico no formato AAMMDD-NNNN usando o horário local do Windows, reiniciando a contagem a cada dia.",
+    "RN03": "Self-service sem balança: o almoço inclui até 2 porções de carne. Cada porção de carne extra equivale sempre a 2 pedaços adicionais.",
+    "RN04": "Catálogo dinâmico: permitir criar categorias (ex: Refeições, Carnes Extras, Bebidas, Sobremesas, Bomboniere) e cadastrar novos produtos com preço individualizado em centavos.",
+    "RN05": "Dinheiro esperado = fundo inicial + vendas líquidas em dinheiro + reforços - sangrias - devoluções em dinheiro. Na conferência de cédulas (Recebi/Devolvi), exibir Recebido, Devolvido e Líquido separadamente e bloquear devolução maior que o valor recebido.",
+    "RN06": "Preservar histórico imutável de autoria, preços, alterações, entregas e cancelamentos. Itens inativos ou esgotados somem imediatamente das telas.",
+    "RN07": "Modos de operação controlados exclusivamente pelo GERENTE mediante PIN: 'COMANDA_PAPEL' ou 'PEDIDOS_SALAO'. Nunca exibir 'Online' ou 'Offline' na interface.",
+    "RN08": "Permissão de remoção de itens: o autor remove livremente; item lançado por outro colaborador exige PIN de GERENTE e grava log de auditoria.",
+    "RN09": "Gestão de mesas do salão: o gerente edita o total de mesas físicas (1..N) e o sistema bloqueia mesas inexistentes, permitindo vendas sem mesa (Balcão/Viagem)."
+  },
+  "etapas": [
+    {
+      "etapa": 0,
+      "titulo": "Arquitetura Limpa, Especificação e Protótipo PDV Validado",
+      "tarefas": [
+        {
+          "id": "0.1",
+          "status": "concluido",
+          "arquivos": [
+            "docs/requisitos.md",
+            "AGENTS.md",
+            "src/domain/entities/Produto.ts",
+            "src/domain/entities/Comanda.ts",
+            "src/domain/services/CalculadoraFinanceira.ts",
+            "src/domain/services/CalculadoraFinanceira.test.ts",
+            "src/application/use-cases/RemoverItemComandaUseCase.ts",
+            "src/application/use-cases/FinalizarComandaUseCase.ts",
+            "src/infrastructure/security/ValidadorAutorizacaoGerente.ts",
+            "src/presentation/hooks/usePdvController.ts",
+            "src/presentation/components/CatalogoPdv.tsx",
+            "src/presentation/components/FechamentoPdv.tsx",
+            "src/app/pdv/page.tsx"
+          ],
+          "instrucoes": "Documentar requisitos unificados (v2.1), regras arquiteturais e implementar a camada pura de domínio (testada), casos de uso e interface inicial do PDV com login exclusivo CAIXA/GERENTE, catálogo dinâmico e controle de troco separado (Recebido/Devolvido/Líquido)."
+        }
+      ]
+    },
+    {
+      "etapa": 1,
+      "titulo": "Modelagem do Banco (Int em Centavos) e Dados Iniciais",
+      "tarefas": [
+        {
+          "id": "1.1",
+          "status": "pendente",
+          "arquivos": ["src/prisma/contract.prisma"],
+          "instrucoes": "Reescrever o contract.prisma com modelos e colunas em português e valores financeiros em Int (centavos): ConfiguracaoRestaurante, Usuario, CategoriaProduto, Mesa, TurnoCaixa, MovimentacaoCaixa, Produto, Comanda, ItemComanda, Pagamento, EventoCedula e LogAuditoria. Rodar 'npx prisma contract emit' e 'npx prisma db update'."
+        },
+        {
+          "id": "1.2",
+          "status": "pendente",
+          "arquivos": ["src/lib/prisma.ts", "src/app/api/seed/route.ts"],
+          "instrucoes": "Criar cliente Prisma 8 em src/lib/prisma.ts e rota de seed idempotente com bcryptjs para PINs padrão, ConfiguracaoRestaurante (15 mesas, COMANDA_PAPEL), categorias e produtos iniciais."
+        }
+      ]
+    },
+    {
+      "etapa": 2,
+      "titulo": "Autenticação, PIN de Gerente e Controle de Turno",
+      "tarefas": [
+        {
+          "id": "2.1",
+          "status": "pendente",
+          "arquivos": ["src/app/login/page.tsx", "src/actions/autenticacao.ts"],
+          "instrucoes": "Criar tela de login com cartões de operador e teclado numérico para PIN, validação com bcrypt no servidor, restrição CAIXA/GERENTE no caixa e implementação Prisma de ValidadorGerentePort."
+        },
+        {
+          "id": "2.2",
+          "status": "pendente",
+          "arquivos": ["src/app/caixa/page.tsx", "src/actions/turno.ts"],
+          "instrucoes": "Criar página de turno: abrir caixa com saldoInicialCentavos e disponibilidade diária dos produtos; registrar Reforços e Sangrias com motivo; bloquear e fechar turno conferindo valores."
+        }
+      ]
+    },
+    {
+      "etapa": 3,
+      "titulo": "Tela Compartilhada ao Vivo, Garçom e Bufê",
+      "tarefas": [
+        {
+          "id": "3.1",
+          "status": "pendente",
+          "arquivos": [
+            "src/app/painel/page.tsx",
+            "src/presentation/components/PainelComandas.tsx",
+            "src/presentation/components/FeedNotificacoes.tsx"
+          ],
+          "instrucoes": "Criar painel compartilhado ao vivo (polling a cada 3 segundos) visível para Caixa, Cozinha e Garçons exibindo comandas abertas, observações de sucos e cancelamentos."
+        },
+        {
+          "id": "3.2",
+          "status": "pendente",
+          "arquivos": [
+            "src/app/comandas/nova/page.tsx",
+            "src/app/comandas/[id]/page.tsx",
+            "src/actions/comandas.ts"
+          ],
+          "instrucoes": "Implementar gerador atômico de codigoDiario AAMMDD-NNNN; abertura de comanda validando mesas (1..N); lançamento ocultando indisponíveis; entrega parcial/total."
+        }
+      ]
+    },
+    {
+      "etapa": 4,
+      "titulo": "Frente de Caixa (PDV), Pagamento Misto, Troco Editável e Recibo",
+      "tarefas": [
+        {
+          "id": "4.1",
+          "status": "pendente",
+          "arquivos": [
+            "src/app/pdv/page.tsx",
+            "src/presentation/hooks/usePdvController.ts",
+            "src/presentation/components/CatalogoPdv.tsx",
+            "src/presentation/components/FechamentoPdv.tsx",
+            "src/actions/pagamentos.ts"
+          ],
+          "instrucoes": "Conectar a tela de PDV às Server Actions do PostgreSQL: manter restrição exclusiva CAIXA/GERENTE; respeitar o modo configurado pelo gerente (COMANDA_PAPEL vs PEDIDOS_SALAO); exigir Nº da Comanda de Papel no fechamento; persistir pagamentos mistos e histórico editável de cédulas (Recebido/Devolvido/Líquido)."
+        },
+        {
+          "id": "4.2",
+          "status": "pendente",
+          "arquivos": [
+            "src/presentation/components/ReciboTermico.tsx",
+            "src/app/vendas/[id]/recibo/page.tsx",
+            "src/actions/devolucoes.ts"
+          ],
+          "instrucoes": "Criar layout de recibo interno para impressora térmica 58mm/80mm (@media print) com disparo de window.print(), mostrando a sequência de movimentação de notas (Recebi/Devolvi) e cancelamento/devolução protegido por PIN de Gerente."
+        }
+      ]
+    },
+    {
+      "etapa": 5,
+      "titulo": "Gestão de Produtos, Categorias e Relatórios",
+      "tarefas": [
+        {
+          "id": "5.1",
+          "status": "pendente",
+          "arquivos": ["src/app/produtos/page.tsx", "src/actions/produtos.ts"],
+          "instrucoes": "Criar tela de cadastro e edição (CRUD) de Categorias dinâmicas e Produtos (nome, categoriaId, codigoRapido, precoCentavos, disponivel, ativo) e configuração de Mesas."
+        },
+        {
+          "id": "5.2",
+          "status": "pendente",
+          "arquivos": ["src/app/relatorios/page.tsx"],
+          "instrucoes": "Criar relatório diário e por período exibindo faturamento total, quantidade de pedidos, ticket médio, totais por forma de pagamento e ranking de produtos."
+        }
+      ]
+    },
+    {
+      "etapa": 6,
+      "titulo": "Scripts de Inicialização e Backup no Windows",
+      "tarefas": [
+        {
+          "id": "6.1",
+          "status": "pendente",
+          "arquivos": ["scripts/iniciar-pdv.bat", "scripts/backup-diario.bat"],
+          "instrucoes": "Criar script .bat de inicialização no Windows que aguarda localhost:3000 responder antes de abrir o navegador, e script .bat de backup diário via pg_dump."
+        }
+      ]
+    }
+  ],
+  "criterios_de_aceitacao": {
+    "TA01": "Apenas CAIXA e GERENTE conseguem abrir e operar o caixa (GARCOM/COZINHA/BUFE são bloqueados). Dois funcionários lançam itens na mesma comanda; o autor remove seu próprio item sem senha, enquanto remover o item do colega exige PIN de Gerente.",
+    "TA02": "Lançar Almoço e Carne Extra (2 pedaços); criar categoria 'Bomboniere' e cadastrar um bombom na hora; alterar preço no cadastro e verificar que lançamentos anteriores preservam o valor original.",
+    "TA03": "Alternar entre Modo Comanda de Papel e Modo Pedidos do Salão exigindo PIN de Gerente; tentar fechar comanda de papel sem informar o número e confirmar o bloqueio; tentar selecionar mesa fora do intervalo configurado (1..N) e confirmar bloqueio.",
+    "TA04": "Conta de R$ 70,00 paga com R$ 25,00 Pix + dinheiro com sequência (+60 Recebi, -15 Devolvi, +10 Recebi): conferir Recebido R$ 70,00, Devolvido R$ 15,00, Líquido R$ 55,00 e troco exato de R$ 10,00; bloquear fechamento se Devolvido superar Recebido.",
+    "TA05": "Fechar comanda da mesa e vender um item avulso no balcão em seguida: conferir dois códigos AAMMDD-NNNN distintos e comanda original encerrada.",
+    "TA06": "Reiniciar o PC Windows com turno e comanda abertos: conferir recuperação automática, acesso sem internet pelo Wi-Fi local e restauração de backup."
+  }
+}

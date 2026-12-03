@@ -1,0 +1,47 @@
+{
+  "configuracao_impressao": {
+    "largura_mm": 100,
+    "exibir_logo": true,
+    "colunas_marcacao": 4
+  },
+  "blocos": [
+    {
+      "titulo": "REFEIÇÕES",
+      "itens": [
+        { "id": 1, "descricao": "Almoço", "imprimir": true },
+        { "id": 2, "descricao": "Quentinha P", "imprimir": true },
+        { "id": 3, "descricao": "Quentinha M", "imprimir": true },
+        { "id": 4, "descricao": "Quentinha G", "imprimir": true }
+      ]
+    },
+    {
+      "titulo": "CARNES EXTRAS (2 Pedaços por Extra)",
+      "itens": [
+        { "id": 5, "descricao": "Carne Extra", "imprimir": true },
+        { "id": 6, "descricao": "Churrasco Extra", "imprimir": true }
+      ]
+    },
+    {
+      "titulo": "BEBIDAS",
+      "itens": [
+        { "id": 7, "descricao": "Água Mineral s/ Gás", "imprimir": true },
+        { "id": 8, "descricao": "Água Mineral c/ Gás", "imprimir": true },
+        { "id": 9, "descricao": "Refrigerante Lata", "imprimir": true },
+        { "id": 10, "descricao": "Refrigerante 600ml", "imprimir": true },
+        { "id": 11, "descricao": "Refrigerante 1L", "imprimir": true },
+        { "id": 12, "descricao": "Refrigerante 2L", "imprimir": false },
+        { "id": 13, "descricao": "Suco Copo", "imprimir": true },
+        { "id": 14, "descricao": "Suco Jarra", "imprimir": true }
+      ],
+      "observacoes_rapidas": ["S/ Açúcar", "S/ Gelo"]
+    },
+    {
+      "titulo": "SOBREMESAS & OUTROS",
+      "itens": [
+        { "id": 15, "descricao": "Pudim", "imprimir": true },
+        { "id": 16, "descricao": "Mousse", "imprimir": true }
+      ],
+      "linhas_em_branco": 2
+    }
+  ]
+}

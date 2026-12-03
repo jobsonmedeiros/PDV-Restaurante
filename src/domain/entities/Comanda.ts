@@ -1,0 +1,57 @@
+﻿import { Produto } from "./Produto";
+
+export interface ItemComanda {
+  readonly id: string;
+  readonly produto: Produto;
+  readonly quantidade: number;
+  readonly inseridoPorId: number;
+  readonly inseridoPorNome: string;
+}
+
+export class Comanda {
+  private itens: ItemComanda[];
+
+  constructor(
+    public readonly id: number,
+    public readonly numeroComanda: string,
+    public readonly numeroMesa: number | null,
+    public readonly nomeCliente: string,
+    itensIniciais: ItemComanda[] = []
+  ) {
+    this.itens = [...itensIniciais];
+  }
+
+  public listarItens(): ReadonlyArray<ItemComanda> {
+    return [...this.itens];
+  }
+
+  public calcularTotalCentavos(): number {
+    return this.itens.reduce(
+      (acumulador, item) => acumulador + item.produto.precoCentavos * item.quantidade,
+      0
+    );
+  }
+
+  public adicionarItem(item: ItemComanda): void {
+    if (item.quantidade <= 0) {
+      throw new Error("A quantidade do item deve ser maior que zero.");
+    }
+    this.itens.push(item);
+  }
+
+  public verificarExigeAutorizacaoParaRemover(itemId: string, usuarioSolicitanteId: number): boolean {
+    const item = this.itens.find((i) => i.id === itemId);
+    if (!item) {
+      throw new Error("Item não encontrado na comanda.");
+    }
+    return item.inseridoPorId !== usuarioSolicitanteId;
+  }
+
+  public removerItem(itemId: string): void {
+    const indice = this.itens.findIndex((i) => i.id === itemId);
+    if (indice === -1) {
+      throw new Error("Item não encontrado para remoção.");
+    }
+    this.itens.splice(indice, 1);
+  }
+}

@@ -1,0 +1,188 @@
+// use prisma-8
+enum PerfilUsuario {
+  GERENTE
+  CAIXA
+  GARCOM
+  COZINHA
+  BUFE
+}
+
+enum ModoOperacao {
+  COMANDA_PAPEL
+  PEDIDOS_SALAO
+}
+
+enum StatusTurno {
+  ABERTO
+  BLOQUEADO
+  FECHADO
+}
+
+enum TipoMovimentacaoCaixa {
+  REFORCO
+  SANGRIA
+  DEVOLUCAO
+}
+
+enum StatusComanda {
+  ABERTA
+  FECHADA
+  CANCELADA
+}
+
+enum FormaPagamento {
+  DINHEIRO
+  PIX
+  CREDITO
+  DEBITO
+}
+
+enum TipoEventoCedula {
+  RECEBI
+  DEVOLVI
+}
+
+model ConfiguracaoRestaurante {
+  id           Int          @id @default(1)
+  modoOperacao ModoOperacao @default(COMANDA_PAPEL)
+  totalMesas   Int          @default(15)
+  atualizadoEm DateTime     @onCreate(now()) @onUpdate(now())
+}
+
+model Usuario {
+  id        Int           @id @default(autoincrement())
+  nome      String
+  perfil    PerfilUsuario
+  pinHash   String
+  ativo     Boolean       @default(true)
+  criadoEm  DateTime      @default(now())
+
+  turnosAbertos      TurnoCaixa[]
+  comandasCriadas    Comanda[]
+  itensInseridos     ItemComanda[]  @relation("AutorItem")
+  itensEntregues     ItemComanda[]  @relation("EntreguePorItem")
+  itensCancelados    ItemComanda[]  @relation("CanceladoPorItem")
+  logsAuditoria      LogAuditoria[]
+}
+model CategoriaProduto {
+  id       Int       @id @default(autoincrement())
+  nome     String    @unique
+  ordem    Int       @default(0)
+  ativa    Boolean   @default(true)
+  produtos Produto[]
+}
+
+model Mesa {
+  id       Int       @id @default(autoincrement())
+  numero   Int       @unique
+  ativa    Boolean   @default(true)
+  comandas Comanda[]
+}
+
+model TurnoCaixa {
+  id                   Int                 @id @default(autoincrement())
+  operadorId           Int
+  operador             Usuario             @relation(fields: [operadorId], references: [id])
+  saldoInicialCentavos Int
+  saldoFinalCentavos   Int?
+  status               StatusTurno         @default(ABERTO)
+  abertoEm             DateTime            @default(now())
+  fechadoEm            DateTime?
+  movimentacoes        MovimentacaoCaixa[]
+  comandas             Comanda[]
+  pagamentos           Pagamento[]
+}
+
+model MovimentacaoCaixa {
+  id            Int                   @id @default(autoincrement())
+  turnoId       Int
+  turno         TurnoCaixa            @relation(fields: [turnoId], references: [id])
+  tipo          TipoMovimentacaoCaixa
+  valorCentavos Int
+  motivo        String
+  criadoEm      DateTime              @default(now())
+}
+
+model Produto {
+  id            Int              @id @default(autoincrement())
+  nome          String
+  categoriaId   Int
+  categoria     CategoriaProduto @relation(fields: [categoriaId], references: [id])
+  codigoRapido  String?          @unique
+  precoCentavos Int
+  disponivel    Boolean          @default(true)
+  ativo         Boolean          @default(true)
+  criadoEm      DateTime         @default(now())
+  itensComanda  ItemComanda[]
+}
+model Comanda {
+  id                 Int           @id @default(autoincrement())
+  codigoDiario       String        @unique
+  numeroComandaPapel String?
+  mesaId             Int?
+  mesa               Mesa?         @relation(fields: [mesaId], references: [id])
+  turnoId            Int
+  turno              TurnoCaixa    @relation(fields: [turnoId], references: [id])
+  criadoPorId        Int
+  criadoPor          Usuario       @relation(fields: [criadoPorId], references: [id])
+  nomeResponsavel    String
+  status             StatusComanda @default(ABERTA)
+  valorTotalCentavos Int           @default(0)
+  abertaEm           DateTime      @default(now())
+  fechadaEm          DateTime?
+  itens              ItemComanda[]
+  pagamentos         Pagamento[]
+}
+
+model ItemComanda {
+  id                    Int       @id @default(autoincrement())
+  comandaId             Int
+  comanda               Comanda   @relation(fields: [comandaId], references: [id])
+  produtoId             Int
+  produto               Produto   @relation(fields: [produtoId], references: [id])
+  nomeHistorico         String
+  quantidade            Int       @default(1)
+  precoUnitarioCentavos Int
+  subtotalCentavos      Int
+  observacao            String?
+  entregue              Boolean   @default(false)
+  cancelado             Boolean   @default(false)
+  autorId               Int
+  autor                 Usuario   @relation("AutorItem", fields: [autorId], references: [id])
+  entreguePorId         Int?
+  entreguePor           Usuario?  @relation("EntreguePorItem", fields: [entreguePorId], references: [id])
+  canceladoPorId        Int?
+  canceladoPor          Usuario?  @relation("CanceladoPorItem", fields: [canceladoPorId], references: [id])
+  criadoEm              DateTime  @default(now())
+}
+
+model Pagamento {
+  id                    Int            @id @default(autoincrement())
+  comandaId             Int
+  comanda               Comanda        @relation(fields: [comandaId], references: [id])
+  turnoId               Int
+  turno                 TurnoCaixa     @relation(fields: [turnoId], references: [id])
+  forma                 FormaPagamento
+  valorCentavos         Int
+  confirmadoManualmente Boolean        @default(true)
+  criadoEm              DateTime       @default(now())
+  eventosCedula         EventoCedula[]
+}
+
+model EventoCedula {
+  id            Int              @id @default(autoincrement())
+  pagamentoId   Int
+  pagamento     Pagamento        @relation(fields: [pagamentoId], references: [id])
+  tipo          TipoEventoCedula
+  valorCentavos Int
+  criadoEm      DateTime         @default(now())
+}
+
+model LogAuditoria {
+  id        Int      @id @default(autoincrement())
+  usuarioId Int
+  usuario   Usuario  @relation(fields: [usuarioId], references: [id])
+  acao      String
+  detalhes  String
+  criadoEm  DateTime @default(now())
+}

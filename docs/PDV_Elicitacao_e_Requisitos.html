@@ -1,0 +1,49 @@
+<!doctype html><html lang="pt-BR"><meta charset="utf-8"><title>PDV do restaurante</title><style>body{font:16px/1.55 system-ui;color:#172b29;max-width:820px;margin:3rem auto;padding:0 1.5rem}h1{font-size:2.5rem}h2{border-bottom:1px solid #9ab2aa;margin-top:2em}strong{color:#176450}@media print{body{font-size:11pt;margin:0}p{break-inside:avoid}h2{break-after:avoid}}</style><main><h1>PDV do restaurante</h1>
+<p>Elicitação, requisitos e desenvolvimento | Versão 1.0 | 2 de dezembro de 2026</p>
+<h2>1. Elicitação e escopo</h2>
+<p>Fonte: especificação inicial e decisões registradas com o solicitante. Validar esta versão com garçom, caixa, bufê, cozinha e gerente durante um almoço real.</p>
+<p>O cliente se serve, pega até duas porções de carne incluídas e se senta. O garçom abre a comanda com mesa e nome do responsável e lança o almoço e os demais itens. A equipe acompanha a mesma tela. O responsável paga ao final e a comanda é encerrada.</p>
+<p>O MVP terá um caixa Windows, dispositivos na rede local e Salão principal inicialmente. O sistema externo processa pagamentos e emite documento fiscal. O PDV registra a confirmação manual e emite recibo interno.</p>
+<p>Pendências de validação: extra solicitado antes de existir comanda, pagamento com item ainda pendente, regra de arredondamento por peso, reinício da disponibilidade diária, referência e conciliação do sistema externo, impressora, ditado offline e frequência de backup.</p>
+<h2>2. Requisitos funcionais</h2>
+<p><strong>RF01</strong> — Contas individuais e permissões para gerente, caixa, garçom, cozinha e bufê. Todos os perfis autenticados podem acompanhar os pedidos. Somente perfis autorizados alteram dados.</p>
+<p><strong>RF02</strong> — Cadastrar áreas ou ilhas e mesas. Iniciar com Salão principal. Mostrar área, mesa e comanda na consulta.</p>
+<p><strong>RF03</strong> — Abrir comanda com mesa e nome do responsável, digitado ou ditado com revisão antes de salvar. Gerar AAMMDD-NNNN, como 261205-0001 para a primeira comanda de 5/12/2026. Reiniciar a sequência por dia local e manter o número durante todo o atendimento.</p>
+<p><strong>RF04</strong> — Garçom e caixa podem acrescentar itens à comanda. Cada lançamento deve guardar ID do autor, data, hora, produto, quantidade e preço aplicado. Salvar os lançamentos confirmados imediatamente.</p>
+<p><strong>RF05</strong> — Mostrar a comanda compartilhada por mesa, nome e número. Usar colunas A, SC, SB e BP, respectivamente almoço, suco, sobremesa e bebida pronta. Exemplo: 2A, 2SC-Acerola, 1SC-Caju, 1SB e 2BP. Abrir o detalhe de 2BP para ver os produtos. A cozinha consulta SC e SB no mesmo fluxo, sem etapa de envio.</p>
+<p><strong>RF06</strong> — Exibir inclusões, alterações e cancelamentos com item, quantidade, número da comanda, mesa, responsável, horário e autor. Destacar cancelamentos de SC e SB para a cozinha.</p>
+<p><strong>RF07</strong> — Registrar a entrega quando o item chega à mesa. Guardar autor, horário e quantidade entregue. Uma entrega parcial mantém o restante pendente.</p>
+<p><strong>RF08</strong> — Atendente do bufê localiza a comanda aberta por nome, mesa ou número e lança extras. Mostrar mesa e número junto ao nome para evitar confusão entre homônimos. A segunda ida ao bufê gera outro almoço. Carne extra pode ser cobrada por unidade ou por peso, com gramas e subtotal visíveis.</p>
+<p><strong>RF09</strong> — Gerenciar produtos, categorias, preços, código rápido, disponibilidade diária e status ativo. Cadastrar cada sabor de suco e bebida com preço próprio. Permitir configurar embalagem e extras de carne. Preservar produto e preço históricos.</p>
+<p><strong>RF10</strong> — Receber dinheiro, Pix, crédito e débito com caixa aberto. Permitir pagamento misto. Se houver dúvida, conferir o comprovante apresentado e a confirmação disponível no sistema externo. Guardar estado, origem e referência externa opcional, para posterior integração. Encerrar somente após confirmação integral.</p>
+<p><strong>RF11</strong> — Durante o pagamento, registrar dinheiro recebido, devolvido para troca e recebido novamente. Mostrar valor em mãos e recalcular troco. Imprimir a sequência, como +40 −40 +50, no recibo interno. Em pagamento misto o troco se aplica à parte em dinheiro.</p>
+<p><strong>RF12</strong> — Registrar venda avulsa no caixa, como um picolé comprado após o almoço. Novo consumo após a quitação gera nova comanda ou venda, com número próprio e responsável definido quando for atendimento de mesa.</p>
+<p><strong>RF13</strong> — Abrir turno com fundo inicial. Registrar reforço e sangria com motivo. Fechar com contagem física de dinheiro e conferência separada dos outros meios. Exibir sobra ou falta.</p>
+<p><strong>RF14</strong> — Imprimir e reimprimir recibo interno em térmica de 58 ou 80 mm. Exigir gerente e motivo no cancelamento de venda paga. Registrar devoluções vinculadas à venda, com autor, horário e efeito no turno em que ocorreram.</p>
+<p><strong>RF15</strong> — Exibir resumo diário e por período com faturamento, pedidos, ticket médio, pagamentos e ranking de produtos. Identificar cancelamentos e devoluções. Reconhecer a venda na finalização.</p>
+<h2>3. Regras de negócio</h2>
+<p><strong>RN01</strong> — Cada comanda de mesa tem um responsável. A quitação completa encerra a comanda. Meios mistos compõem a mesma quitação.</p>
+<p><strong>RN02</strong> — Duas aberturas simultâneas recebem números diferentes. O servidor gera a sequência usando o horário local do restaurante.</p>
+<p><strong>RN03</strong> — As duas primeiras porções de carne podem ser iguais e estão incluídas. Carne extra é cobrada pela tarifa do produto. Servir-se novamente gera novo almoço integral.</p>
+<p><strong>RN04</strong> — Dinheiro esperado = fundo inicial + vendas líquidas em dinheiro + reforços − sangrias − devoluções em dinheiro. A venda líquida já desconta troco. A troca de cédula é registrada dentro do recebimento. A sangria fica limitada ao saldo.</p>
+<p><strong>RN05</strong> — Preservar histórico de autoria, preços, alterações, entregas e cancelamentos. Itens inativos ou esgotados ficam indisponíveis para novos lançamentos. O turno para faturamento é aquele em que a venda foi concluída.</p>
+<h2>4. Requisitos não funcionais</h2>
+<p><strong>RNF01</strong> — Next.js App Router, TypeScript, Tailwind CSS, PostgreSQL local e Prisma. Usar Server Actions validadas no servidor. PC Windows 10 ou 11 hospeda o sistema, com navegador no caixa e acesso pelo Wi-Fi local.</p>
+<p><strong>RNF02</strong> — Comandas e caixa interno operam com internet desligada enquanto o servidor e a rede local funcionarem. Informar falhas de conexão e distinguir tentativa de lançamento confirmado. Manter digitação disponível quando o microfone estiver indisponível.</p>
+<p><strong>RNF03</strong> — Usar botões grandes, textos a partir de 16 px, valores destacados, contraste e siglas legíveis. Meta inicial de feedback visual em até 100 ms no lançamento, com confirmação do servidor sinalizada à parte.</p>
+<p><strong>RNF04</strong> — Armazenar dinheiro em centavos. Finalizar em transação idempotente, inclusive quando houver clique duplo ou tentativa após perda de resposta. Preservar turno aberto e registros confirmados ao reiniciar.</p>
+<p><strong>RNF05</strong> — Guardar senha ou PIN com hash. Autorizar no servidor, restringir acesso à rede autorizada e limitar os dados de clientes a usuários autenticados.</p>
+<p><strong>RNF06</strong> — Iniciar PostgreSQL como serviço do Windows e fornecer atalho que aguarde o aplicativo ficar pronto. Validar impressão e reimpressão com equipamento do restaurante.</p>
+<p><strong>RNF07</strong> — Automatizar backup para mídia separada e testar a restauração antes do piloto.</p>
+<h2>5. Processo de desenvolvimento</h2>
+<p>1. Elicitação e validação. Acompanhar um almoço e fechar decisões pendentes com a equipe. Entregável: requisitos aprovados e prioridades.</p>
+<p>2. Protótipo e projeto. Validar telas de mesa, comanda compartilhada e caixa. Modelar usuário, área, mesa, comanda, item, entrega, evento, turno e pagamento. Demonstrar acesso remoto pela rede local.</p>
+<p>3. Implementação incremental. Construir acesso, mesas e comandas. Depois, acrescentar operação de salão, bufê e cozinha. Em seguida, concluir pagamentos, caixa, recibos e relatórios.</p>
+<p>4. Testes e homologação. Executar os cenários abaixo com dados de teste e com os aparelhos do restaurante. Corrigir e repetir os testes antes do piloto.</p>
+<p>5. Implantação e manutenção. Cadastrar menu e usuários, testar backup, treinar equipe e acompanhar um turno piloto. Registrar ajustes e avaliar futura integração de pagamento.</p>
+<h2>6. Critérios de aceitação</h2>
+<p><strong>TA01</strong> — Dois funcionários lançam itens na mesma mesa. Verificar os autores. Registrar 1 de 2 sucos como entregue e cancelar o segundo. A cozinha deve ver a entrega parcial e o destaque do cancelamento.</p>
+<p><strong>TA02</strong> — Acrescentar um almoço após segunda ida ao bufê e lançar carne extra por peso. Alterar os preços no cadastro e conferir que os lançamentos anteriores preservam seu valor.</p>
+<p><strong>TA03</strong> — Conta de R$ 70, com R$ 40 em Pix e sequência +40 −40 +50 em espécie. O troco é R$ 20 e a gaveta aumenta R$ 30. Repetir a finalização e reimprimir após falta de papel. Deve existir uma única venda.</p>
+<p><strong>TA04</strong> — Pagar a mesa e vender um picolé em seguida. Conferir dois números e a comanda original encerrada.</p>
+<p><strong>TA05</strong> — Reiniciar o PC com turno e comanda abertos. Conferir a recuperação, o acesso sem internet pela rede local e a restauração de uma cópia em ambiente de teste.</p></main></html>
