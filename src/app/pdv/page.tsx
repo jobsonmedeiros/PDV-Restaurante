@@ -23,9 +23,9 @@ export default function PaginaPDV() {
     return (
       <div className="min-h-screen bg-slate-900 flex items-center justify-center p-4">
         <form
-          onSubmit={(e) => {
+onSubmit={async (e) => {
             e.preventDefault();
-            const auth = pdv.autenticarOperador(pinLogin);
+            const auth = await pdv.autenticarOperador(pinLogin);
             if (!auth.sucesso) {
               setErroLogin(auth.erro || "Acesso negado.");
               return;
@@ -99,7 +99,15 @@ export default function PaginaPDV() {
             onClick={() => router.push("/caixa")}
             className="bg-emerald-700 hover:bg-emerald-800 text-white px-3 py-1.5 rounded-lg text-xs font-extrabold cursor-pointer"
           >
+            
             Turno / Gaveta
+          </button>
+                    <button
+            type="button"
+            onClick={() => router.push("/relatorios")}
+            className="bg-indigo-700 hover:bg-indigo-800 text-white px-3 py-1.5 rounded-lg text-xs font-extrabold cursor-pointer"
+          >
+            Relatórios
           </button>
 
           <button

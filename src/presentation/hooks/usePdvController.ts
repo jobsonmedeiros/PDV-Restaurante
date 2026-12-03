@@ -11,12 +11,20 @@ import {
   MovimentacaoNota,
 } from "@/domain/services/CalculadoraFinanceira";
 import { RemoverItemComandaUseCase } from "@/application/use-cases/RemoverItemComandaUseCase";
-import { FinalizarComandaUseCase } from "@/application/use-cases/FinalizarComandaUseCase";
-import { ValidadorAutorizacaoGerenteLocal } from "@/infrastructure/security/ValidadorAutorizacaoGerente";
+import { ValidadorAutorizacaoGerentePrisma } from "@/infrastructure/security/ValidadorAutorizacaoGerente";
 import {
   obterSessaoAtualAction,
   encerrarSessaoAction,
+  autenticarOperadorAction,
 } from "@/actions/autenticacao";
+import {
+  obterDadosPdvAction,
+  alterarModoOperacaoAction,
+  salvarTotalMesasAction,
+  criarCategoriaAction,
+  criarProdutoAction,
+  finalizarVendaPdvAction,
+} from "@/actions/pagamentos";
 
 export type ModoOperacao = "COMANDA_PAPEL" | "PEDIDOS_SALAO";
 export type PerfilUsuario = "CAIXA" | "GERENTE" | "GARCOM" | "COZINHA" | "BUFE";
@@ -32,15 +40,8 @@ export interface Categoria {
   nome: string;
 }
 
-const OPERADORES_CADASTRADOS: Record<string, OperadorAutenticado> = {
-  "1111": { id: 1, nome: "Caixa Principal", perfil: "CAIXA" },
-  "2222": { id: 2, nome: "Garçom João", perfil: "GARCOM" },
-  "1234": { id: 99, nome: "Gerente", perfil: "GERENTE" },
-};
-
-const validadorGerente = new ValidadorAutorizacaoGerenteLocal("1234");
+const validadorGerente = new ValidadorAutorizacaoGerentePrisma();
 const removerItemUseCase = new RemoverItemComandaUseCase(validadorGerente);
-const finalizarComandaUseCase = new FinalizarComandaUseCase();
 
 export function usePdvController() {
   const router = useRouter();
@@ -50,53 +51,19 @@ export function usePdvController() {
   const [versaoEstado, setVersaoEstado] = useState<number>(0);
   const [avisoTela, setAvisoTela] = useState<{ tipo: "erro" | "sucesso"; texto: string } | null>(null);
 
-  useEffect(() => {
-    obterSessaoAtualAction().then((sessao) => {
-      if (sessao && (sessao.perfil === "CAIXA" || sessao.perfil === "GERENTE")) {
-        setOperadorLogado(sessao);
-      }
-    });
-  }, []);
+  const [categorias, setCategorias] = useState<Categoria[]>([]);
+  const [produtos, setProdutos] = useState<Produto[]>([]);
 
-  const [categorias, setCategorias] = useState<Categoria[]>([
-    { id: 1, nome: "Refeições" },
-    { id: 2, nome: "Carnes Extras" },
-    { id: 3, nome: "Bebidas" },
-    { id: 4, nome: "Sobremesas" },
-    { id: 5, nome: "Bomboniere" },
-  ]);
-
-  const [produtos, setProdutos] = useState<Produto[]>(() => [
-    new Produto({ id: 1, nome: "Almoço", categoriaId: 1, precoCentavos: 2300 }),
-    new Produto({ id: 2, nome: "Quentinha P", categoriaId: 1, precoCentavos: 1800 }),
-    new Produto({ id: 3, nome: "Quentinha M", categoriaId: 1, precoCentavos: 2200 }),
-    new Produto({ id: 4, nome: "Quentinha G", categoriaId: 1, precoCentavos: 2600 }),
-    new Produto({ id: 5, nome: "Carne Extra (2 ped.)", categoriaId: 2, precoCentavos: 800 }),
-    new Produto({ id: 6, nome: "Refrigerante Lata", categoriaId: 3, precoCentavos: 600 }),
-    new Produto({ id: 7, nome: "Pudim", categoriaId: 4, precoCentavos: 700 }),
-    new Produto({ id: 8, nome: "Bombom Sortido", categoriaId: 5, precoCentavos: 250 }),
-  ]);
   const [numeroComandaPapel, setNumeroComandaPapel] = useState("");
   const [mesaPapelSelecionada, setMesaPapelSelecionada] = useState<number | null>(null);
   const [comandaPapel, setComandaPapel] = useState<Comanda>(
     () => new Comanda(0, "", null, "Comanda Papel")
   );
 
-  const [comandasSalao, setComandasSalao] = useState<Comanda[]>(() => [
-    new Comanda(101, "01", 4, "Carlos", [
-      {
-        id: "item-salao-1",
-        produto: new Produto({ id: 1, nome: "Almoço", categoriaId: 1, precoCentavos: 2300 }),
-        quantidade: 1,
-        inseridoPorId: 2,
-        inseridoPorNome: "Garçom João",
-      },
-    ]),
-  ]);
-  const [comandaSalaoId, setComandaSalaoId] = useState<number>(101);
+  const [comandasSalao, setComandasSalao] = useState<Comanda[]>([]);
+  const [comandaSalaoId, setComandaSalaoId] = useState<number>(0);
   const [pagamentos, setPagamentos] = useState<RegistroPagamentoEletronico[]>([]);
   const [movimentacoesNotas, setMovimentacoesNotas] = useState<MovimentacaoNota[]>([]);
-
   const [modalPin, setModalPin] = useState<{
     aberto: boolean;
     titulo: string;
@@ -104,6 +71,59 @@ export function usePdvController() {
     erro: string | null;
     acaoPendente: ((pin: string) => Promise<void> | void) | null;
   }>({ aberto: false, titulo: "", descricao: "", erro: null, acaoPendente: null });
+
+  const sincronizarComBanco = useCallback(async () => {
+    const dados = await obterDadosPdvAction();
+    setModoOperacao(dados.modoOperacao);
+    setTotalMesas(dados.totalMesas);
+    setCategorias(dados.categorias);
+    setProdutos(
+      dados.produtos.map(
+        (p) =>
+          new Produto({
+            id: p.id,
+            nome: p.nome,
+            categoriaId: p.categoriaId,
+            precoCentavos: p.precoCentavos,
+          })
+      )
+    );
+
+    const comandasMapeadas = dados.comandasAbertas.map((c) => {
+      const itensAtivos: ItemComanda[] = c.itens
+        .filter((i) => !i.cancelado)
+        .map((i) => ({
+          id: String(i.id),
+          produto: new Produto({
+            id: i.produtoId,
+            nome: i.nomeHistorico,
+            categoriaId: 1,
+            precoCentavos: i.precoUnitarioCentavos,
+          }),
+          quantidade: i.quantidade,
+          inseridoPorId: i.autorId,
+          inseridoPorNome: i.autorNome,
+        }));
+
+      return new Comanda(c.id, c.codigoDiario, c.numeroMesa, c.nomeResponsavel, itensAtivos);
+    });
+
+    setComandasSalao(comandasMapeadas);
+    if (comandasMapeadas.length > 0) {
+      setComandaSalaoId((atual) =>
+        comandasMapeadas.some((c) => c.id === atual) ? atual : comandasMapeadas[0].id
+      );
+    }
+  }, []);
+
+  useEffect(() => {
+    obterSessaoAtualAction().then((sessao) => {
+      if (sessao && (sessao.perfil === "CAIXA" || sessao.perfil === "GERENTE")) {
+        setOperadorLogado(sessao);
+      }
+    });
+    sincronizarComBanco();
+  }, [sincronizarComBanco]);
 
   const comandaAtiva = useMemo(() => {
     void versaoEstado;
@@ -143,16 +163,13 @@ export function usePdvController() {
     return operadorLogado.perfil === "CAIXA" || operadorLogado.perfil === "GERENTE";
   }
 
-  function autenticarOperador(pinDigitado: string): { sucesso: boolean; erro?: string } {
-    const operador = OPERADORES_CADASTRADOS[pinDigitado.trim()];
-    if (!operador) return { sucesso: false, erro: "PIN inválido." };
-    if (operador.perfil !== "CAIXA" && operador.perfil !== "GERENTE") {
-      return {
-        sucesso: false,
-        erro: `Acesso negado: apenas CAIXA ou GERENTE podem operar o caixa (Perfil: ${operador.perfil}).`,
-      };
+  async function autenticarOperador(pinDigitado: string): Promise<{ sucesso: boolean; erro?: string }> {
+    const res = await autenticarOperadorAction(pinDigitado, true);
+    if (!res.sucesso || !res.operador) {
+      return { sucesso: false, erro: res.erro || "Acesso negado." };
     }
-    setOperadorLogado(operador);
+    setOperadorLogado(res.operador);
+    sincronizarComBanco();
     return { sucesso: true };
   }
 
@@ -162,21 +179,24 @@ export function usePdvController() {
     router.push("/login");
   }
   const solicitarAlteracaoModo = useCallback(() => {
+    const proximoModo = modoOperacao === "COMANDA_PAPEL" ? "PEDIDOS_SALAO" : "COMANDA_PAPEL";
     setModalPin({
       aberto: true,
       titulo: "Alterar Modo de Operação",
       descricao: "Apenas o gerente pode alternar entre Comanda de Papel e Pedidos do Salão.",
       erro: null,
-      acaoPendente: (pin) => {
-        if (!validadorGerente.validarPin(pin)) {
-          setModalPin((m) => ({ ...m, erro: "PIN do gerente incorreto." }));
+      acaoPendente: async (pin) => {
+        const res = await alterarModoOperacaoAction(proximoModo, pin);
+        if (!res.sucesso) {
+          setModalPin((m) => ({ ...m, erro: res.erro || "PIN do gerente incorreto." }));
           return;
         }
-        setModoOperacao((m) => (m === "COMANDA_PAPEL" ? "PEDIDOS_SALAO" : "COMANDA_PAPEL"));
+        setModoOperacao(proximoModo);
         setModalPin((m) => ({ ...m, aberto: false }));
+        sincronizarComBanco();
       },
     });
-  }, []);
+  }, [modoOperacao, sincronizarComBanco]);
 
   const solicitarEdicaoTotalMesas = useCallback((novoTotal: number) => {
     if (!Number.isInteger(novoTotal) || novoTotal < 1 || novoTotal > 500) {
@@ -188,9 +208,10 @@ export function usePdvController() {
       titulo: "Editar Total de Mesas",
       descricao: `Confirmar alteração do salão para ${novoTotal} mesas?`,
       erro: null,
-      acaoPendente: (pin) => {
-        if (!validadorGerente.validarPin(pin)) {
-          setModalPin((m) => ({ ...m, erro: "PIN do gerente incorreto." }));
+      acaoPendente: async (pin) => {
+        const res = await salvarTotalMesasAction(novoTotal, pin);
+        if (!res.sucesso) {
+          setModalPin((m) => ({ ...m, erro: res.erro || "PIN do gerente incorreto." }));
           return;
         }
         setTotalMesas(novoTotal);
@@ -200,22 +221,22 @@ export function usePdvController() {
     });
   }, []);
 
-  function adicionarCategoria(nome: string) {
+  async function adicionarCategoria(nome: string) {
     if (!possuiPermissaoCaixa() || !nome.trim()) return;
-    setCategorias((atual) => [...atual, { id: Date.now(), nome: nome.trim() }]);
+    const res = await criarCategoriaAction(nome);
+    if (res.sucesso) sincronizarComBanco();
   }
 
-  function adicionarProduto(nome: string, categoriaId: number, precoTexto: string) {
+  async function adicionarProduto(nome: string, categoriaId: number, precoTexto: string) {
     if (!possuiPermissaoCaixa()) return;
-    try {
-      const centavos = CalculadoraFinanceira.converterTextoParaCentavos(precoTexto);
-      const novoProduto = new Produto({ id: Date.now(), nome, categoriaId, precoCentavos: centavos });
-      setProdutos((atual) => [...atual, novoProduto]);
-      setAvisoTela(null);
-    } catch (erro: unknown) {
-      const mensagem = erro instanceof Error ? erro.message : "Erro ao cadastrar item.";
-      setAvisoTela({ tipo: "erro", texto: mensagem });
+    const centavos = CalculadoraFinanceira.converterTextoParaCentavos(precoTexto);
+    const res = await criarProdutoAction({ nome, categoriaId, precoCentavos: centavos });
+    if (!res.sucesso) {
+      setAvisoTela({ tipo: "erro", texto: res.erro || "Erro ao cadastrar item." });
+      return;
     }
+    setAvisoTela({ tipo: "sucesso", texto: `Produto "${nome}" salvo no banco!` });
+    sincronizarComBanco();
   }
 
   function adicionarItemComanda(produto: Produto) {
@@ -290,20 +311,28 @@ export function usePdvController() {
     );
   }
 
-  function finalizarAtendimento() {
+  async function finalizarAtendimento() {
     if (!comandaAtiva || !possuiPermissaoCaixa()) {
       setAvisoTela({ tipo: "erro", texto: "Apenas CAIXA ou GERENTE podem finalizar contas." });
       return;
     }
 
-    const exigeNumeroComanda = modoOperacao === "COMANDA_PAPEL";
-    const resultado = finalizarComandaUseCase.executar({
-      comanda: comandaAtiva,
-      numeroComandaInformado: numeroComandaPapel,
-      exigeNumeroComanda,
+    const itensMapeados = comandaAtiva.listarItens().map((i) => ({
+      produtoId: i.produto.id,
+      nomeHistorico: i.produto.nome,
+      quantidade: i.quantidade,
+      precoUnitarioCentavos: i.produto.precoCentavos,
+      inseridoPorId: i.inseridoPorId,
+    }));
+
+    const resultado = await finalizarVendaPdvAction({
+      modoOperacao,
+      comandaSalaoId: modoOperacao === "PEDIDOS_SALAO" ? comandaAtiva.id : undefined,
+      numeroComandaPapel,
+      numeroMesa: mesaPapelSelecionada,
+      itens: itensMapeados,
       pagamentosEletronicos: pagamentos,
       movimentacoesNotas,
-      totalMesasConfiguradas: totalMesas,
     });
 
     if (!resultado.sucesso) {
@@ -315,15 +344,14 @@ export function usePdvController() {
       setComandaPapel(new Comanda(0, "", null, "Comanda Papel"));
       setNumeroComandaPapel("");
       setMesaPapelSelecionada(null);
-    } else {
-      setComandasSalao((lista) => lista.filter((c) => c.id !== comandaAtiva.id));
     }
 
     setPagamentos([]);
     setMovimentacoesNotas([]);
+    await sincronizarComBanco();
     setAvisoTela({
       tipo: "sucesso",
-      texto: `Conta finalizada! Troco a devolver: ${CalculadoraFinanceira.formatarMoedaBRL(resultado.trocoCentavos || 0)}`,
+      texto: `Venda ${resultado.codigoDiario} salva no banco! Troco: ${CalculadoraFinanceira.formatarMoedaBRL(resultado.trocoCentavos || 0)}`,
     });
   }
 

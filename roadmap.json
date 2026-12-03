@@ -84,13 +84,13 @@
       "tarefas": [
         {
           "id": "2.1",
-          "status": "pendente",
+          "status": "concluido",
           "arquivos": ["src/app/login/page.tsx", "src/actions/autenticacao.ts"],
           "instrucoes": "Criar tela de login com cartões de operador e teclado numérico para PIN, validação com bcrypt no servidor, restrição CAIXA/GERENTE no caixa e implementação Prisma de ValidadorGerentePort."
         },
         {
           "id": "2.2",
-          "status": "pendente",
+          "status": "concluido",
           "arquivos": ["src/app/caixa/page.tsx", "src/actions/turno.ts"],
           "instrucoes": "Criar página de turno: abrir caixa com saldoInicialCentavos e disponibilidade diária dos produtos; registrar Reforços e Sangrias com motivo; bloquear e fechar turno conferindo valores."
         }
@@ -102,7 +102,7 @@
       "tarefas": [
         {
           "id": "3.1",
-          "status": "pendente",
+          "status": "concluido",
           "arquivos": [
             "src/app/painel/page.tsx",
             "src/presentation/components/PainelComandas.tsx",
@@ -112,7 +112,7 @@
         },
         {
           "id": "3.2",
-          "status": "pendente",
+          "status": "concluido",
           "arquivos": [
             "src/app/comandas/nova/page.tsx",
             "src/app/comandas/[id]/page.tsx",
@@ -128,7 +128,7 @@
       "tarefas": [
         {
           "id": "4.1",
-          "status": "pendente",
+          "status": "concluido",
           "arquivos": [
             "src/app/pdv/page.tsx",
             "src/presentation/hooks/usePdvController.ts",
