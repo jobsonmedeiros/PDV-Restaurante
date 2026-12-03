@@ -110,6 +110,15 @@ onSubmit={async (e) => {
             Relatórios
           </button>
 
+                    <button
+            type="button"
+            onClick={() => router.push("/produtos")}
+            className="bg-amber-600 hover:bg-amber-700 text-white px-3 py-1.5 rounded-lg text-xs font-extrabold cursor-pointer"
+          >
+            Cardápio
+          </button>
+
+
           <button
             type="button"
             onClick={pdv.solicitarAlteracaoModo}

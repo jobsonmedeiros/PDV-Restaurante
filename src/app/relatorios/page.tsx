@@ -167,10 +167,15 @@ export default function PaginaRelatorios() {
             <p className="text-xs text-slate-400 py-4 text-center">Nenhuma venda finalizada neste período.</p>
           ) : (
             <div className="divide-y text-xs max-h-80 overflow-y-auto">
-              {dados.ultimasVendas.map((v) => (
-                <div key={v.id} className="py-2 flex justify-between items-center">
+                            {dados.ultimasVendas.map((v) => (
+                <button
+                  key={v.id}
+                  type="button"
+                  onClick={() => router.push(`/vendas/${v.id}/recibo`)}
+                  className="w-full py-2 flex justify-between items-center text-left hover:bg-slate-50 px-1.5 rounded cursor-pointer"
+                >
                   <div>
-                    <p className="font-bold text-slate-900">
+                    <p className="font-bold text-slate-900 underline">
                       {v.codigoDiario} • {v.identificacao}
                     </p>
                     <p className="text-[11px] text-slate-500">
@@ -180,7 +185,7 @@ export default function PaginaRelatorios() {
                   <strong className="text-slate-900">
                     {CalculadoraFinanceira.formatarMoedaBRL(v.valorTotalCentavos)}
                   </strong>
-                </div>
+                </button>
               ))}
             </div>
           )}

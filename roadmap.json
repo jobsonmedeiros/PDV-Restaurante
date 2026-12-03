@@ -140,7 +140,7 @@
         },
         {
           "id": "4.2",
-          "status": "pendente",
+          "status": "concluido",
           "arquivos": [
             "src/presentation/components/ReciboTermico.tsx",
             "src/app/vendas/[id]/recibo/page.tsx",
@@ -156,7 +156,7 @@
       "tarefas": [
         {
           "id": "5.1",
-          "status": "pendente",
+          "status": "concluido",
           "arquivos": ["src/app/produtos/page.tsx", "src/actions/produtos.ts"],
           "instrucoes": "Criar tela de cadastro e edição (CRUD) de Categorias dinâmicas e Produtos (nome, categoriaId, codigoRapido, precoCentavos, disponivel, ativo) e configuração de Mesas."
         },
