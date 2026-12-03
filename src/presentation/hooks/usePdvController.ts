@@ -1,6 +1,7 @@
 ﻿"use client";
 
-import { useState, useMemo, useCallback } from "react";
+import { useState, useMemo, useCallback, useEffect } from "react";
+import { useRouter } from "next/navigation";
 import { Produto } from "@/domain/entities/Produto";
 import { Comanda, ItemComanda } from "@/domain/entities/Comanda";
 import {
@@ -12,6 +13,10 @@ import {
 import { RemoverItemComandaUseCase } from "@/application/use-cases/RemoverItemComandaUseCase";
 import { FinalizarComandaUseCase } from "@/application/use-cases/FinalizarComandaUseCase";
 import { ValidadorAutorizacaoGerenteLocal } from "@/infrastructure/security/ValidadorAutorizacaoGerente";
+import {
+  obterSessaoAtualAction,
+  encerrarSessaoAction,
+} from "@/actions/autenticacao";
 
 export type ModoOperacao = "COMANDA_PAPEL" | "PEDIDOS_SALAO";
 export type PerfilUsuario = "CAIXA" | "GERENTE" | "GARCOM" | "COZINHA" | "BUFE";
@@ -38,11 +43,20 @@ const removerItemUseCase = new RemoverItemComandaUseCase(validadorGerente);
 const finalizarComandaUseCase = new FinalizarComandaUseCase();
 
 export function usePdvController() {
+  const router = useRouter();
   const [operadorLogado, setOperadorLogado] = useState<OperadorAutenticado | null>(null);
   const [modoOperacao, setModoOperacao] = useState<ModoOperacao>("COMANDA_PAPEL");
   const [totalMesas, setTotalMesas] = useState<number>(15);
   const [versaoEstado, setVersaoEstado] = useState<number>(0);
   const [avisoTela, setAvisoTela] = useState<{ tipo: "erro" | "sucesso"; texto: string } | null>(null);
+
+  useEffect(() => {
+    obterSessaoAtualAction().then((sessao) => {
+      if (sessao && (sessao.perfil === "CAIXA" || sessao.perfil === "GERENTE")) {
+        setOperadorLogado(sessao);
+      }
+    });
+  }, []);
 
   const [categorias, setCategorias] = useState<Categoria[]>([
     { id: 1, nome: "Refeições" },
@@ -142,8 +156,10 @@ export function usePdvController() {
     return { sucesso: true };
   }
 
-  function encerrarSessaoOperador() {
+  async function encerrarSessaoOperador() {
+    await encerrarSessaoAction();
     setOperadorLogado(null);
+    router.push("/login");
   }
   const solicitarAlteracaoModo = useCallback(() => {
     setModalPin({

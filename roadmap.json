@@ -66,13 +66,13 @@
       "tarefas": [
         {
           "id": "1.1",
-          "status": "pendente",
+          "status": "concluido",
           "arquivos": ["src/prisma/contract.prisma"],
           "instrucoes": "Reescrever o contract.prisma com modelos e colunas em português e valores financeiros em Int (centavos): ConfiguracaoRestaurante, Usuario, CategoriaProduto, Mesa, TurnoCaixa, MovimentacaoCaixa, Produto, Comanda, ItemComanda, Pagamento, EventoCedula e LogAuditoria. Rodar 'npx prisma contract emit' e 'npx prisma db update'."
         },
         {
           "id": "1.2",
-          "status": "pendente",
+          "status": "concluido",
           "arquivos": ["src/lib/prisma.ts", "src/app/api/seed/route.ts"],
           "instrucoes": "Criar cliente Prisma 8 em src/lib/prisma.ts e rota de seed idempotente com bcryptjs para PINs padrão, ConfiguracaoRestaurante (15 mesas, COMANDA_PAPEL), categorias e produtos iniciais."
         }

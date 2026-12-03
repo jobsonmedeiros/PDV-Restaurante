@@ -1,12 +1,14 @@
 ﻿"use client";
 
 import React, { useState, useMemo } from "react";
+import { useRouter } from "next/navigation";
 import { usePdvController } from "@/presentation/hooks/usePdvController";
 import { ModalPinGerente } from "@/presentation/components/ModalPinGerente";
 import { CatalogoPdv } from "@/presentation/components/CatalogoPdv";
 import { FechamentoPdv } from "@/presentation/components/FechamentoPdv";
 
 export default function PaginaPDV() {
+  const router = useRouter();
   const pdv = usePdvController();
   const [pinLogin, setPinLogin] = useState("");
   const [erroLogin, setErroLogin] = useState("");
@@ -17,12 +19,11 @@ export default function PaginaPDV() {
     [pdv.totalMesas]
   );
 
-  // Tela de Identificação Obrigatória antes de liberar o PDV
   if (!pdv.operadorLogado) {
     return (
       <div className="min-h-screen bg-slate-900 flex items-center justify-center p-4">
         <form
-           onSubmit={(e) => {
+          onSubmit={(e) => {
             e.preventDefault();
             const auth = pdv.autenticarOperador(pinLogin);
             if (!auth.sucesso) {
@@ -44,6 +45,7 @@ export default function PaginaPDV() {
           <input
             type="password"
             inputMode="numeric"
+            autoComplete="new-password"
             autoFocus
             placeholder="Digite seu PIN"
             value={pinLogin}
@@ -67,10 +69,9 @@ export default function PaginaPDV() {
       </div>
     );
   }
-
   const modoSalaoAtivo = pdv.modoOperacao === "PEDIDOS_SALAO";
   return (
-    <div className="min-h-screen bg-slate-100 p-4 flex flex-col gap-4">
+    <div className="h-screen overflow-hidden bg-slate-100 p-2.5 flex flex-col gap-2">
       <ModalPinGerente
         aberto={pdv.modalPin.aberto}
         titulo={pdv.modalPin.titulo}
@@ -80,10 +81,10 @@ export default function PaginaPDV() {
         aoCancelar={pdv.fecharModalPin}
       />
 
-      <header className="bg-white rounded-xl shadow p-3 flex flex-wrap justify-between items-center gap-3">
+      <header className="bg-white rounded-xl shadow p-2.5 flex flex-wrap justify-between items-center gap-2 shrink-0">
         <div>
-          <h1 className="font-black text-slate-900 text-lg">Frente de Caixa (PDV)</h1>
-          <p className="text-xs text-slate-500">
+          <h1 className="font-black text-slate-900 text-base">Frente de Caixa (PDV)</h1>
+          <p className="text-[11px] text-slate-500">
             Operador: <strong className="text-slate-800">{pdv.operadorLogado.nome}</strong> • Modo:{" "}
             <strong className="text-slate-800">
               {modoSalaoAtivo ? "Pedidos Direto do Salão" : "Comanda de Papel (Digitação no Caixa)"}
@@ -93,6 +94,14 @@ export default function PaginaPDV() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => router.push("/caixa")}
+            className="bg-emerald-700 hover:bg-emerald-800 text-white px-3 py-1.5 rounded-lg text-xs font-extrabold cursor-pointer"
+          >
+            Turno / Gaveta
+          </button>
+
           <button
             type="button"
             onClick={pdv.solicitarAlteracaoModo}
@@ -108,12 +117,12 @@ export default function PaginaPDV() {
               max={500}
               value={novoTotalMesasInput}
               onChange={(e) => setNovoTotalMesasInput(e.target.value)}
-              className="w-14 rounded border bg-white px-1.5 py-1 text-xs font-bold text-center"
+              className="w-12 rounded border bg-white px-1 py-0.5 text-xs font-bold text-center"
             />
             <button
               type="button"
               onClick={() => pdv.solicitarEdicaoTotalMesas(parseInt(novoTotalMesasInput, 10))}
-              className="bg-slate-700 text-white px-2.5 py-1 rounded text-xs font-bold cursor-pointer"
+              className="bg-slate-700 text-white px-2 py-0.5 rounded text-xs font-bold cursor-pointer"
             >
               Salvar Mesas
             </button>
@@ -131,7 +140,7 @@ export default function PaginaPDV() {
 
       {pdv.avisoTela && (
         <div
-          className={`p-3 rounded-xl text-xs font-bold flex justify-between items-center ${
+          className={`p-2 rounded-xl text-xs font-bold flex justify-between items-center shrink-0 ${
             pdv.avisoTela.tipo === "erro"
               ? "bg-red-100 text-red-900 border border-red-300"
               : "bg-emerald-100 text-emerald-900 border border-emerald-300"
@@ -144,9 +153,9 @@ export default function PaginaPDV() {
         </div>
       )}
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-2.5 flex-1 min-h-0">
         {modoSalaoAtivo && (
-          <div className="lg:col-span-3 bg-white rounded-xl shadow p-3 space-y-2">
+          <div className="lg:col-span-3 bg-white rounded-xl shadow p-3 space-y-2 overflow-y-auto">
             <h2 className="font-bold text-sm border-b pb-1">Comandas Ativas</h2>
             {pdv.comandasSalao.map((c) => (
               <button
