@@ -45,32 +45,51 @@ const removerItemUseCase = new RemoverItemComandaUseCase(validadorGerente);
 
 export function usePdvController() {
   const router = useRouter();
-  const [operadorLogado, setOperadorLogado] = useState<OperadorAutenticado | null>(null);
-  const [modoOperacao, setModoOperacao] = useState<ModoOperacao>("COMANDA_PAPEL");
+  const [operadorLogado, setOperadorLogado] =
+    useState<OperadorAutenticado | null>(null);
+  const [verificandoSessao, setVerificandoSessao] = useState<boolean>(true);
+
+  const [modoOperacao, setModoOperacao] =
+    useState<ModoOperacao>("COMANDA_PAPEL");
   const [totalMesas, setTotalMesas] = useState<number>(15);
   const [versaoEstado, setVersaoEstado] = useState<number>(0);
-  const [avisoTela, setAvisoTela] = useState<{ tipo: "erro" | "sucesso"; texto: string } | null>(null);
+  const [avisoTela, setAvisoTela] = useState<{
+    tipo: "erro" | "sucesso";
+    texto: string;
+  } | null>(null);
 
   const [categorias, setCategorias] = useState<Categoria[]>([]);
   const [produtos, setProdutos] = useState<Produto[]>([]);
 
   const [numeroComandaPapel, setNumeroComandaPapel] = useState("");
-  const [mesaPapelSelecionada, setMesaPapelSelecionada] = useState<number | null>(null);
+  const [mesaPapelSelecionada, setMesaPapelSelecionada] = useState<
+    number | null
+  >(null);
   const [comandaPapel, setComandaPapel] = useState<Comanda>(
-    () => new Comanda(0, "", null, "Comanda Papel")
+    () => new Comanda(0, "", null, "Comanda Papel"),
   );
 
   const [comandasSalao, setComandasSalao] = useState<Comanda[]>([]);
   const [comandaSalaoId, setComandaSalaoId] = useState<number>(0);
-  const [pagamentos, setPagamentos] = useState<RegistroPagamentoEletronico[]>([]);
-  const [movimentacoesNotas, setMovimentacoesNotas] = useState<MovimentacaoNota[]>([]);
+  const [pagamentos, setPagamentos] = useState<RegistroPagamentoEletronico[]>(
+    [],
+  );
+  const [movimentacoesNotas, setMovimentacoesNotas] = useState<
+    MovimentacaoNota[]
+  >([]);
   const [modalPin, setModalPin] = useState<{
     aberto: boolean;
     titulo: string;
     descricao: string;
     erro: string | null;
     acaoPendente: ((pin: string) => Promise<void> | void) | null;
-  }>({ aberto: false, titulo: "", descricao: "", erro: null, acaoPendente: null });
+  }>({
+    aberto: false,
+    titulo: "",
+    descricao: "",
+    erro: null,
+    acaoPendente: null,
+  });
 
   const sincronizarComBanco = useCallback(async () => {
     const dados = await obterDadosPdvAction();
@@ -85,8 +104,8 @@ export function usePdvController() {
             nome: p.nome,
             categoriaId: p.categoriaId,
             precoCentavos: p.precoCentavos,
-          })
-      )
+          }),
+      ),
     );
 
     const comandasMapeadas = dados.comandasAbertas.map((c) => {
@@ -105,22 +124,34 @@ export function usePdvController() {
           inseridoPorNome: i.autorNome,
         }));
 
-      return new Comanda(c.id, c.codigoDiario, c.numeroMesa, c.nomeResponsavel, itensAtivos);
+      return new Comanda(
+        c.id,
+        c.codigoDiario,
+        c.numeroMesa,
+        c.nomeResponsavel,
+        itensAtivos,
+      );
     });
 
     setComandasSalao(comandasMapeadas);
     if (comandasMapeadas.length > 0) {
       setComandaSalaoId((atual) =>
-        comandasMapeadas.some((c) => c.id === atual) ? atual : comandasMapeadas[0].id
+        comandasMapeadas.some((c) => c.id === atual)
+          ? atual
+          : comandasMapeadas[0].id,
       );
     }
   }, []);
 
   useEffect(() => {
     obterSessaoAtualAction().then((sessao) => {
-      if (sessao && (sessao.perfil === "CAIXA" || sessao.perfil === "GERENTE")) {
+      if (
+        sessao &&
+        (sessao.perfil === "CAIXA" || sessao.perfil === "GERENTE")
+      ) {
         setOperadorLogado(sessao);
       }
+      setVerificandoSessao(false);
     });
     sincronizarComBanco();
   }, [sincronizarComBanco]);
@@ -128,42 +159,67 @@ export function usePdvController() {
   const comandaAtiva = useMemo(() => {
     void versaoEstado;
     if (modoOperacao === "COMANDA_PAPEL") return comandaPapel;
-    return comandasSalao.find((c) => c.id === comandaSalaoId) || comandasSalao[0];
+    return (
+      comandasSalao.find((c) => c.id === comandaSalaoId) || comandasSalao[0]
+    );
   }, [modoOperacao, comandaPapel, comandasSalao, comandaSalaoId, versaoEstado]);
 
-  const totalContaCentavos = comandaAtiva ? comandaAtiva.calcularTotalCentavos() : 0;
+  const totalContaCentavos = comandaAtiva
+    ? comandaAtiva.calcularTotalCentavos()
+    : 0;
 
   const saldoRestanteCentavos = useMemo(
-    () => CalculadoraFinanceira.calcularSaldoRestanteCentavos(totalContaCentavos, pagamentos, movimentacoesNotas),
-    [totalContaCentavos, pagamentos, movimentacoesNotas]
+    () =>
+      CalculadoraFinanceira.calcularSaldoRestanteCentavos(
+        totalContaCentavos,
+        pagamentos,
+        movimentacoesNotas,
+      ),
+    [totalContaCentavos, pagamentos, movimentacoesNotas],
   );
 
   const totalRecebidoDinheiroCentavos = useMemo(
-    () => CalculadoraFinanceira.calcularTotalRecebidoDinheiroCentavos(movimentacoesNotas),
-    [movimentacoesNotas]
+    () =>
+      CalculadoraFinanceira.calcularTotalRecebidoDinheiroCentavos(
+        movimentacoesNotas,
+      ),
+    [movimentacoesNotas],
   );
 
   const totalDevolvidoDinheiroCentavos = useMemo(
-    () => CalculadoraFinanceira.calcularTotalDevolvidoDinheiroCentavos(movimentacoesNotas),
-    [movimentacoesNotas]
+    () =>
+      CalculadoraFinanceira.calcularTotalDevolvidoDinheiroCentavos(
+        movimentacoesNotas,
+      ),
+    [movimentacoesNotas],
   );
 
   const liquidoNotasCentavos = useMemo(
-    () => CalculadoraFinanceira.calcularLiquidoDinheiroCentavos(movimentacoesNotas),
-    [movimentacoesNotas]
+    () =>
+      CalculadoraFinanceira.calcularLiquidoDinheiroCentavos(movimentacoesNotas),
+    [movimentacoesNotas],
   );
 
   const trocoCentavos = useMemo(
-    () => CalculadoraFinanceira.calcularTrocoCentavos(totalContaCentavos, pagamentos, movimentacoesNotas),
-    [totalContaCentavos, pagamentos, movimentacoesNotas]
+    () =>
+      CalculadoraFinanceira.calcularTrocoCentavos(
+        totalContaCentavos,
+        pagamentos,
+        movimentacoesNotas,
+      ),
+    [totalContaCentavos, pagamentos, movimentacoesNotas],
   );
 
   function possuiPermissaoCaixa(): boolean {
     if (!operadorLogado) return false;
-    return operadorLogado.perfil === "CAIXA" || operadorLogado.perfil === "GERENTE";
+    return (
+      operadorLogado.perfil === "CAIXA" || operadorLogado.perfil === "GERENTE"
+    );
   }
 
-  async function autenticarOperador(pinDigitado: string): Promise<{ sucesso: boolean; erro?: string }> {
+  async function autenticarOperador(
+    pinDigitado: string,
+  ): Promise<{ sucesso: boolean; erro?: string }> {
     const res = await autenticarOperadorAction(pinDigitado, true);
     if (!res.sucesso || !res.operador) {
       return { sucesso: false, erro: res.erro || "Acesso negado." };
@@ -179,16 +235,21 @@ export function usePdvController() {
     router.push("/login");
   }
   const solicitarAlteracaoModo = useCallback(() => {
-    const proximoModo = modoOperacao === "COMANDA_PAPEL" ? "PEDIDOS_SALAO" : "COMANDA_PAPEL";
+    const proximoModo =
+      modoOperacao === "COMANDA_PAPEL" ? "PEDIDOS_SALAO" : "COMANDA_PAPEL";
     setModalPin({
       aberto: true,
       titulo: "Alterar Modo de Operação",
-      descricao: "Apenas o gerente pode alternar entre Comanda de Papel e Pedidos do Salão.",
+      descricao:
+        "Apenas o gerente pode alternar entre Comanda de Papel e Pedidos do Salão.",
       erro: null,
       acaoPendente: async (pin) => {
         const res = await alterarModoOperacaoAction(proximoModo, pin);
         if (!res.sucesso) {
-          setModalPin((m) => ({ ...m, erro: res.erro || "PIN do gerente incorreto." }));
+          setModalPin((m) => ({
+            ...m,
+            erro: res.erro || "PIN do gerente incorreto.",
+          }));
           return;
         }
         setModoOperacao(proximoModo);
@@ -200,7 +261,10 @@ export function usePdvController() {
 
   const solicitarEdicaoTotalMesas = useCallback((novoTotal: number) => {
     if (!Number.isInteger(novoTotal) || novoTotal < 1 || novoTotal > 500) {
-      setAvisoTela({ tipo: "erro", texto: "Informe um total de mesas entre 1 e 500." });
+      setAvisoTela({
+        tipo: "erro",
+        texto: "Informe um total de mesas entre 1 e 500.",
+      });
       return;
     }
     setModalPin({
@@ -211,12 +275,18 @@ export function usePdvController() {
       acaoPendente: async (pin) => {
         const res = await salvarTotalMesasAction(novoTotal, pin);
         if (!res.sucesso) {
-          setModalPin((m) => ({ ...m, erro: res.erro || "PIN do gerente incorreto." }));
+          setModalPin((m) => ({
+            ...m,
+            erro: res.erro || "PIN do gerente incorreto.",
+          }));
           return;
         }
         setTotalMesas(novoTotal);
         setModalPin((m) => ({ ...m, aberto: false }));
-        setAvisoTela({ tipo: "sucesso", texto: `Salão atualizado para ${novoTotal} mesas.` });
+        setAvisoTela({
+          tipo: "sucesso",
+          texto: `Salão atualizado para ${novoTotal} mesas.`,
+        });
       },
     });
   }, []);
@@ -227,15 +297,30 @@ export function usePdvController() {
     if (res.sucesso) sincronizarComBanco();
   }
 
-  async function adicionarProduto(nome: string, categoriaId: number, precoTexto: string) {
+  async function adicionarProduto(
+    nome: string,
+    categoriaId: number,
+    precoTexto: string,
+  ) {
     if (!possuiPermissaoCaixa()) return;
-    const centavos = CalculadoraFinanceira.converterTextoParaCentavos(precoTexto);
-    const res = await criarProdutoAction({ nome, categoriaId, precoCentavos: centavos });
+    const centavos =
+      CalculadoraFinanceira.converterTextoParaCentavos(precoTexto);
+    const res = await criarProdutoAction({
+      nome,
+      categoriaId,
+      precoCentavos: centavos,
+    });
     if (!res.sucesso) {
-      setAvisoTela({ tipo: "erro", texto: res.erro || "Erro ao cadastrar item." });
+      setAvisoTela({
+        tipo: "erro",
+        texto: res.erro || "Erro ao cadastrar item.",
+      });
       return;
     }
-    setAvisoTela({ tipo: "sucesso", texto: `Produto "${nome}" salvo no banco!` });
+    setAvisoTela({
+      tipo: "sucesso",
+      texto: `Produto "${nome}" salvo no banco!`,
+    });
     sincronizarComBanco();
   }
 
@@ -269,7 +354,9 @@ export function usePdvController() {
       setModalPin({
         aberto: true,
         titulo: "Autorização Necessária",
-        descricao: resultado.mensagem || "Informe o PIN do gerente para remover este item.",
+        descricao:
+          resultado.mensagem ||
+          "Informe o PIN do gerente para remover este item.",
         erro: null,
         acaoPendente: async (pin) => {
           const tentativa = await removerItemUseCase.executar({
@@ -279,7 +366,10 @@ export function usePdvController() {
             pinGerenteFornecido: pin,
           });
           if (!tentativa.sucesso) {
-            setModalPin((m) => ({ ...m, erro: tentativa.mensagem || "PIN inválido." }));
+            setModalPin((m) => ({
+              ...m,
+              erro: tentativa.mensagem || "PIN inválido.",
+            }));
             return;
           }
           setModalPin((m) => ({ ...m, aberto: false }));
@@ -289,31 +379,46 @@ export function usePdvController() {
     }
   }
 
-  function registrarPagamento(forma: FormaPagamentoEletronico, valorTexto: string) {
+  function registrarPagamento(
+    forma: FormaPagamentoEletronico,
+    valorTexto: string,
+  ) {
     if (!possuiPermissaoCaixa()) return;
-    const centavos = CalculadoraFinanceira.converterTextoParaCentavos(valorTexto);
+    const centavos =
+      CalculadoraFinanceira.converterTextoParaCentavos(valorTexto);
     if (centavos <= 0) return;
-    setPagamentos((atual) => [...atual, { id: String(Date.now()), forma, valorCentavos: centavos }]);
+    setPagamentos((atual) => [
+      ...atual,
+      { id: String(Date.now()), forma, valorCentavos: centavos },
+    ]);
   }
 
   function registrarNota(tipo: "RECEBI" | "DEVOLVI", valorTexto: string) {
     if (!possuiPermissaoCaixa()) return;
-    const centavos = CalculadoraFinanceira.converterTextoParaCentavos(valorTexto);
+    const centavos =
+      CalculadoraFinanceira.converterTextoParaCentavos(valorTexto);
     if (centavos <= 0) return;
-    setMovimentacoesNotas((atual) => [...atual, { id: String(Date.now()), tipo, valorCentavos: centavos }]);
+    setMovimentacoesNotas((atual) => [
+      ...atual,
+      { id: String(Date.now()), tipo, valorCentavos: centavos },
+    ]);
   }
 
   function editarNota(id: string, novoValorTexto: string) {
     if (!possuiPermissaoCaixa()) return;
-    const centavos = CalculadoraFinanceira.converterTextoParaCentavos(novoValorTexto);
+    const centavos =
+      CalculadoraFinanceira.converterTextoParaCentavos(novoValorTexto);
     setMovimentacoesNotas((atual) =>
-      atual.map((m) => (m.id === id ? { ...m, valorCentavos: centavos } : m))
+      atual.map((m) => (m.id === id ? { ...m, valorCentavos: centavos } : m)),
     );
   }
 
   async function finalizarAtendimento() {
     if (!comandaAtiva || !possuiPermissaoCaixa()) {
-      setAvisoTela({ tipo: "erro", texto: "Apenas CAIXA ou GERENTE podem finalizar contas." });
+      setAvisoTela({
+        tipo: "erro",
+        texto: "Apenas CAIXA ou GERENTE podem finalizar contas.",
+      });
       return;
     }
 
@@ -327,7 +432,8 @@ export function usePdvController() {
 
     const resultado = await finalizarVendaPdvAction({
       modoOperacao,
-      comandaSalaoId: modoOperacao === "PEDIDOS_SALAO" ? comandaAtiva.id : undefined,
+      comandaSalaoId:
+        modoOperacao === "PEDIDOS_SALAO" ? comandaAtiva.id : undefined,
       numeroComandaPapel,
       numeroMesa: mesaPapelSelecionada,
       itens: itensMapeados,
@@ -336,7 +442,10 @@ export function usePdvController() {
     });
 
     if (!resultado.sucesso) {
-      setAvisoTela({ tipo: "erro", texto: resultado.erro || "Não foi possível finalizar." });
+      setAvisoTela({
+        tipo: "erro",
+        texto: resultado.erro || "Não foi possível finalizar.",
+      });
       return;
     }
 
@@ -356,16 +465,45 @@ export function usePdvController() {
   }
 
   return {
-    operadorLogado, autenticarOperador, encerrarSessaoOperador,
-    modoOperacao, totalMesas, categorias, produtos, comandaAtiva, comandasSalao,
-    comandaSalaoId, setComandaSalaoId, numeroComandaPapel, setNumeroComandaPapel,
-    mesaPapelSelecionada, setMesaPapelSelecionada, pagamentos, setPagamentos,
-    movimentacoesNotas, setMovimentacoesNotas, totalContaCentavos, saldoRestanteCentavos,
-    totalRecebidoDinheiroCentavos, totalDevolvidoDinheiroCentavos,
-    liquidoNotasCentavos, trocoCentavos, avisoTela, setAvisoTela, modalPin,
+    operadorLogado,
+    verificandoSessao,
+    autenticarOperador,
+    encerrarSessaoOperador,
+    modoOperacao,
+    totalMesas,
+    categorias,
+    produtos,
+    comandaAtiva,
+    comandasSalao,
+    comandaSalaoId,
+    setComandaSalaoId,
+    numeroComandaPapel,
+    setNumeroComandaPapel,
+    mesaPapelSelecionada,
+    setMesaPapelSelecionada,
+    pagamentos,
+    setPagamentos,
+    movimentacoesNotas,
+    setMovimentacoesNotas,
+    totalContaCentavos,
+    saldoRestanteCentavos,
+    totalRecebidoDinheiroCentavos,
+    totalDevolvidoDinheiroCentavos,
+    liquidoNotasCentavos,
+    trocoCentavos,
+    avisoTela,
+    setAvisoTela,
+    modalPin,
     fecharModalPin: () => setModalPin((m) => ({ ...m, aberto: false })),
-    solicitarAlteracaoModo, solicitarEdicaoTotalMesas, adicionarCategoria, adicionarProduto,
-    adicionarItemComanda, solicitarRemocaoItem, registrarPagamento, registrarNota,
-    editarNota, finalizarAtendimento,
+    solicitarAlteracaoModo,
+    solicitarEdicaoTotalMesas,
+    adicionarCategoria,
+    adicionarProduto,
+    adicionarItemComanda,
+    solicitarRemocaoItem,
+    registrarPagamento,
+    registrarNota,
+    editarNota,
+    finalizarAtendimento,
   };
 }

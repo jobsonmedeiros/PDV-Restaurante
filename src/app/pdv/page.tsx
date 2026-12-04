@@ -1,6 +1,6 @@
 ﻿"use client";
 
-import React, { useState, useMemo } from "react";
+import React, { useState, useMemo, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { usePdvController } from "@/presentation/hooks/usePdvController";
 import { ModalPinGerente } from "@/presentation/components/ModalPinGerente";
@@ -12,63 +12,29 @@ export default function PaginaPDV() {
   const pdv = usePdvController();
   const [pinLogin, setPinLogin] = useState("");
   const [erroLogin, setErroLogin] = useState("");
-  const [novoTotalMesasInput, setNovoTotalMesasInput] = useState(String(pdv.totalMesas));
+  const [novoTotalMesasInput, setNovoTotalMesasInput] = useState(
+    String(pdv.totalMesas),
+  );
+
+  useEffect(() => {
+    if (!pdv.verificandoSessao && !pdv.operadorLogado) {
+      router.push("/login");
+    }
+  }, [pdv.verificandoSessao, pdv.operadorLogado, router]);
 
   const mesasValidas = useMemo(
     () => Array.from({ length: pdv.totalMesas }, (_, i) => i + 1),
-    [pdv.totalMesas]
+    [pdv.totalMesas],
   );
 
-  if (!pdv.operadorLogado) {
+  if (pdv.verificandoSessao || !pdv.operadorLogado) {
     return (
-      <div className="min-h-screen bg-slate-900 flex items-center justify-center p-4">
-        <form
-onSubmit={async (e) => {
-            e.preventDefault();
-            const auth = await pdv.autenticarOperador(pinLogin);
-            if (!auth.sucesso) {
-              setErroLogin(auth.erro || "Acesso negado.");
-              return;
-            }
-            setErroLogin("");
-            setPinLogin("");
-          }}
-          className="bg-white rounded-2xl shadow-2xl p-6 w-full max-w-sm space-y-4"
-        >
-          <div className="text-center">
-            <h1 className="text-xl font-black text-slate-900">PDV Restaurante Bessa</h1>
-            <p className="text-xs text-slate-500 mt-1">
-              Identifique-se com seu PIN pessoal para iniciar
-            </p>
-          </div>
-
-          <input
-            type="password"
-            inputMode="numeric"
-            autoComplete="new-password"
-            autoFocus
-            placeholder="Digite seu PIN"
-            value={pinLogin}
-            onChange={(e) => setPinLogin(e.target.value)}
-            className="w-full border-2 border-slate-300 rounded-xl px-4 py-3 text-center text-2xl font-black tracking-widest"
-          />
-
-          {erroLogin && (
-            <p className="bg-red-50 text-red-700 text-xs font-bold p-2.5 rounded-lg text-center">
-              {erroLogin}
-            </p>
-          )}
-
-          <button
-            type="submit"
-            className="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold py-3 rounded-xl text-base cursor-pointer"
-          >
-            Entrar no Caixa
-          </button>
-        </form>
+      <div className="min-h-screen bg-slate-900 text-white flex items-center justify-center text-sm font-bold">
+        Verificando acesso...
       </div>
     );
   }
+
   const modoSalaoAtivo = pdv.modoOperacao === "PEDIDOS_SALAO";
   return (
     <div className="h-screen overflow-hidden bg-slate-100 p-2.5 flex flex-col gap-2">
@@ -77,17 +43,27 @@ onSubmit={async (e) => {
         titulo={pdv.modalPin.titulo}
         descricao={pdv.modalPin.descricao}
         mensagemErro={pdv.modalPin.erro}
-        aoConfirmar={(pin) => pdv.modalPin.acaoPendente && pdv.modalPin.acaoPendente(pin)}
+        aoConfirmar={(pin) =>
+          pdv.modalPin.acaoPendente && pdv.modalPin.acaoPendente(pin)
+        }
         aoCancelar={pdv.fecharModalPin}
       />
 
       <header className="bg-white rounded-xl shadow p-2.5 flex flex-wrap justify-between items-center gap-2 shrink-0">
         <div>
-          <h1 className="font-black text-slate-900 text-base">Frente de Caixa (PDV)</h1>
+          <h1 className="font-black text-slate-900 text-base">
+            Frente de Caixa (PDV)
+          </h1>
           <p className="text-[11px] text-slate-500">
-            Operador: <strong className="text-slate-800">{pdv.operadorLogado.nome}</strong> • Modo:{" "}
+            Operador:{" "}
             <strong className="text-slate-800">
-              {modoSalaoAtivo ? "Pedidos Direto do Salão" : "Comanda de Papel (Digitação no Caixa)"}
+              {pdv.operadorLogado.nome}
+            </strong>{" "}
+            • Modo:{" "}
+            <strong className="text-slate-800">
+              {modoSalaoAtivo
+                ? "Pedidos Direto do Salão"
+                : "Comanda de Papel (Digitação no Caixa)"}
             </strong>{" "}
             • Mesas: 1 a {pdv.totalMesas}
           </p>
@@ -99,10 +75,9 @@ onSubmit={async (e) => {
             onClick={() => router.push("/caixa")}
             className="bg-emerald-700 hover:bg-emerald-800 text-white px-3 py-1.5 rounded-lg text-xs font-extrabold cursor-pointer"
           >
-            
             Turno / Gaveta
           </button>
-                    <button
+          <button
             type="button"
             onClick={() => router.push("/relatorios")}
             className="bg-indigo-700 hover:bg-indigo-800 text-white px-3 py-1.5 rounded-lg text-xs font-extrabold cursor-pointer"
@@ -110,14 +85,13 @@ onSubmit={async (e) => {
             Relatórios
           </button>
 
-                    <button
+          <button
             type="button"
             onClick={() => router.push("/produtos")}
             className="bg-amber-600 hover:bg-amber-700 text-white px-3 py-1.5 rounded-lg text-xs font-extrabold cursor-pointer"
           >
             Cardápio
           </button>
-
 
           <button
             type="button"
@@ -138,7 +112,9 @@ onSubmit={async (e) => {
             />
             <button
               type="button"
-              onClick={() => pdv.solicitarEdicaoTotalMesas(parseInt(novoTotalMesasInput, 10))}
+              onClick={() =>
+                pdv.solicitarEdicaoTotalMesas(parseInt(novoTotalMesasInput, 10))
+              }
               className="bg-slate-700 text-white px-2 py-0.5 rounded text-xs font-bold cursor-pointer"
             >
               Salvar Mesas
@@ -164,7 +140,11 @@ onSubmit={async (e) => {
           }`}
         >
           <span>{pdv.avisoTela.texto}</span>
-          <button type="button" onClick={() => pdv.setAvisoTela(null)} className="underline cursor-pointer">
+          <button
+            type="button"
+            onClick={() => pdv.setAvisoTela(null)}
+            className="underline cursor-pointer"
+          >
             Fechar
           </button>
         </div>
@@ -180,7 +160,9 @@ onSubmit={async (e) => {
                 type="button"
                 onClick={() => pdv.setComandaSalaoId(c.id)}
                 className={`w-full text-left p-2.5 rounded-lg border text-xs cursor-pointer ${
-                  c.id === pdv.comandaSalaoId ? "bg-emerald-50 border-emerald-500 font-bold" : ""
+                  c.id === pdv.comandaSalaoId
+                    ? "bg-emerald-50 border-emerald-500 font-bold"
+                    : ""
                 }`}
               >
                 Mesa {c.numeroMesa} — {c.nomeCliente} (#{c.numeroComanda})

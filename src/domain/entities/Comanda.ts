@@ -3,7 +3,7 @@
 export interface ItemComanda {
   readonly id: string;
   readonly produto: Produto;
-  readonly quantidade: number;
+  quantidade: number;
   readonly inseridoPorId: number;
   readonly inseridoPorNome: string;
 }
@@ -16,7 +16,7 @@ export class Comanda {
     public readonly numeroComanda: string,
     public readonly numeroMesa: number | null,
     public readonly nomeCliente: string,
-    itensIniciais: ItemComanda[] = []
+    itensIniciais: ItemComanda[] = [],
   ) {
     this.itens = [...itensIniciais];
   }
@@ -27,8 +27,9 @@ export class Comanda {
 
   public calcularTotalCentavos(): number {
     return this.itens.reduce(
-      (acumulador, item) => acumulador + item.produto.precoCentavos * item.quantidade,
-      0
+      (acumulador, item) =>
+        acumulador + item.produto.precoCentavos * item.quantidade,
+      0,
     );
   }
 
@@ -39,7 +40,23 @@ export class Comanda {
     this.itens.push(item);
   }
 
-  public verificarExigeAutorizacaoParaRemover(itemId: string, usuarioSolicitanteId: number): boolean {
+  public adicionarOuIncrementarItem(novoItem: ItemComanda): void {
+    const existente = this.itens.find(
+      (i) =>
+        i.produto.id === novoItem.produto.id &&
+        i.inseridoPorId === novoItem.inseridoPorId,
+    );
+    if (existente) {
+      existente.quantidade += novoItem.quantidade;
+      return;
+    }
+    this.itens.push(novoItem);
+  }
+
+  public verificarExigeAutorizacaoParaRemover(
+    itemId: string,
+    usuarioSolicitanteId: number,
+  ): boolean {
     const item = this.itens.find((i) => i.id === itemId);
     if (!item) {
       throw new Error("Item não encontrado na comanda.");
