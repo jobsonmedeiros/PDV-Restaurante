@@ -44,6 +44,14 @@
       "model": "Produto",
       "namespace": "public"
     },
+    "SessaoAcesso": {
+      "model": "SessaoAcesso",
+      "namespace": "public"
+    },
+    "TentativaAcesso": {
+      "model": "TentativaAcesso",
+      "namespace": "public"
+    },
     "TurnoCaixa": {
       "model": "TurnoCaixa",
       "namespace": "public"
@@ -261,6 +269,13 @@
                   }
                 }
               },
+              "chaveOperacao": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
               "codigoDiario": {
                 "nullable": false,
                 "type": {
@@ -313,6 +328,13 @@
                   "kind": "scalar"
                 }
               },
+              "resumoOperacao": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
               "status": {
                 "nullable": false,
                 "type": {
@@ -326,6 +348,13 @@
                   "plane": "domain"
                 }
               },
+              "trocoCentavos": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              },
               "turnoId": {
                 "nullable": false,
                 "type": {
@@ -334,6 +363,13 @@
                 }
               },
               "valorTotalCentavos": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              },
+              "versao": {
                 "nullable": false,
                 "type": {
                   "codecId": "pg/int4@1",
@@ -426,6 +462,9 @@
                 "abertaEm": {
                   "column": "abertaEm"
                 },
+                "chaveOperacao": {
+                  "column": "chaveOperacao"
+                },
                 "codigoDiario": {
                   "column": "codigoDiario"
                 },
@@ -447,14 +486,23 @@
                 "numeroComandaPapel": {
                   "column": "numeroComandaPapel"
                 },
+                "resumoOperacao": {
+                  "column": "resumoOperacao"
+                },
                 "status": {
                   "column": "status"
+                },
+                "trocoCentavos": {
+                  "column": "trocoCentavos"
                 },
                 "turnoId": {
                   "column": "turnoId"
                 },
                 "valorTotalCentavos": {
                   "column": "valorTotalCentavos"
+                },
+                "versao": {
+                  "column": "versao"
                 }
               },
               "namespaceId": "public",
@@ -617,6 +665,13 @@
                   "kind": "scalar"
                 }
               },
+              "autorNome": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
               "cancelado": {
                 "nullable": false,
                 "type": {
@@ -653,6 +708,16 @@
                 "type": {
                   "codecId": "pg/bool@1",
                   "kind": "scalar"
+                }
+              },
+              "entregueEm": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 3
+                  }
                 }
               },
               "entreguePorId": {
@@ -698,6 +763,13 @@
                 }
               },
               "quantidade": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              },
+              "quantidadeEntregue": {
                 "nullable": false,
                 "type": {
                   "codecId": "pg/int4@1",
@@ -799,6 +871,9 @@
                 "autorId": {
                   "column": "autorId"
                 },
+                "autorNome": {
+                  "column": "autorNome"
+                },
                 "cancelado": {
                   "column": "cancelado"
                 },
@@ -813,6 +888,9 @@
                 },
                 "entregue": {
                   "column": "entregue"
+                },
+                "entregueEm": {
+                  "column": "entregueEm"
                 },
                 "entreguePorId": {
                   "column": "entreguePorId"
@@ -834,6 +912,9 @@
                 },
                 "quantidade": {
                   "column": "quantidade"
+                },
+                "quantidadeEntregue": {
+                  "column": "quantidadeEntregue"
                 },
                 "subtotalCentavos": {
                   "column": "subtotalCentavos"
@@ -1342,6 +1423,134 @@
               "table": "Produto"
             }
           },
+          "SessaoAcesso": {
+            "fields": {
+              "credencialHash": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "criadoEm": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 3
+                  }
+                }
+              },
+              "expiraEm": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 3
+                  }
+                }
+              },
+              "tokenHash": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "usuarioId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              }
+            },
+            "relations": {
+              "usuario": {
+                "cardinality": "N:1",
+                "nullable": false,
+                "on": {
+                  "localFields": [
+                    "usuarioId"
+                  ],
+                  "targetFields": [
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "Usuario",
+                  "namespace": "public"
+                }
+              }
+            },
+            "storage": {
+              "fields": {
+                "credencialHash": {
+                  "column": "credencialHash"
+                },
+                "criadoEm": {
+                  "column": "criadoEm"
+                },
+                "expiraEm": {
+                  "column": "expiraEm"
+                },
+                "tokenHash": {
+                  "column": "tokenHash"
+                },
+                "usuarioId": {
+                  "column": "usuarioId"
+                }
+              },
+              "namespaceId": "public",
+              "table": "SessaoAcesso"
+            }
+          },
+          "TentativaAcesso": {
+            "fields": {
+              "chave": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "inicioJanela": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 3
+                  }
+                }
+              },
+              "quantidade": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              }
+            },
+            "relations": {},
+            "storage": {
+              "fields": {
+                "chave": {
+                  "column": "chave"
+                },
+                "inicioJanela": {
+                  "column": "inicioJanela"
+                },
+                "quantidade": {
+                  "column": "quantidade"
+                }
+              },
+              "namespaceId": "public",
+              "table": "TentativaAcesso"
+            }
+          },
           "TurnoCaixa": {
             "fields": {
               "abertoEm": {
@@ -1627,6 +1836,21 @@
                   "namespace": "public"
                 }
               },
+              "sessoes": {
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": [
+                    "id"
+                  ],
+                  "targetFields": [
+                    "usuarioId"
+                  ]
+                },
+                "to": {
+                  "model": "SessaoAcesso",
+                  "namespace": "public"
+                }
+              },
               "turnosAbertos": {
                 "cardinality": "1:N",
                 "on": {
@@ -1748,6 +1972,11 @@
                     "precision": 3
                   }
                 },
+                "chaveOperacao": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": true
+                },
                 "codigoDiario": {
                   "codecId": "pg/text@1",
                   "dataType": "pg/text",
@@ -1790,6 +2019,11 @@
                   "dataType": "pg/text",
                   "nullable": true
                 },
+                "resumoOperacao": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": true
+                },
                 "status": {
                   "codecId": "pg/text@1",
                   "dataType": "pg/text",
@@ -1805,12 +2039,30 @@
                     "plane": "storage"
                   }
                 },
+                "trocoCentavos": {
+                  "codecId": "pg/int4@1",
+                  "dataType": "pg/int4",
+                  "default": {
+                    "kind": "literal",
+                    "value": 0
+                  },
+                  "nullable": false
+                },
                 "turnoId": {
                   "codecId": "pg/int4@1",
                   "dataType": "pg/int4",
                   "nullable": false
                 },
                 "valorTotalCentavos": {
+                  "codecId": "pg/int4@1",
+                  "dataType": "pg/int4",
+                  "default": {
+                    "kind": "literal",
+                    "value": 0
+                  },
+                  "nullable": false
+                },
+                "versao": {
                   "codecId": "pg/int4@1",
                   "dataType": "pg/int4",
                   "default": {
@@ -1914,6 +2166,11 @@
                 {
                   "columns": [
                     "codigoDiario"
+                  ]
+                },
+                {
+                  "columns": [
+                    "chaveOperacao"
                   ]
                 }
               ]
@@ -2075,6 +2332,15 @@
                   "dataType": "pg/int4",
                   "nullable": false
                 },
+                "autorNome": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "default": {
+                    "kind": "literal",
+                    "value": ""
+                  },
+                  "nullable": false
+                },
                 "cancelado": {
                   "codecId": "pg/bool@1",
                   "dataType": "pg/bool",
@@ -2114,6 +2380,14 @@
                     "value": false
                   },
                   "nullable": false
+                },
+                "entregueEm": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "dataType": "pg/timestamptz",
+                  "nullable": true,
+                  "typeParams": {
+                    "precision": 3
+                  }
                 },
                 "entreguePorId": {
                   "codecId": "pg/int4@1",
@@ -2155,6 +2429,15 @@
                   "default": {
                     "kind": "literal",
                     "value": 1
+                  },
+                  "nullable": false
+                },
+                "quantidadeEntregue": {
+                  "codecId": "pg/int4@1",
+                  "dataType": "pg/int4",
+                  "default": {
+                    "kind": "literal",
+                    "value": 0
                   },
                   "nullable": false
                 },
@@ -2760,6 +3043,128 @@
                 }
               ]
             },
+            "SessaoAcesso": {
+              "columns": {
+                "credencialHash": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": false
+                },
+                "criadoEm": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "dataType": "pg/timestamptz",
+                  "default": {
+                    "expression": "now()",
+                    "kind": "function"
+                  },
+                  "nullable": false,
+                  "typeParams": {
+                    "precision": 3
+                  }
+                },
+                "expiraEm": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "dataType": "pg/timestamptz",
+                  "nullable": false,
+                  "typeParams": {
+                    "precision": 3
+                  }
+                },
+                "tokenHash": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": false
+                },
+                "usuarioId": {
+                  "codecId": "pg/int4@1",
+                  "dataType": "pg/int4",
+                  "nullable": false
+                }
+              },
+              "foreignKeys": [
+                {
+                  "index": {
+                    "name": "SessaoAcesso_usuarioId_idx_5f01c7d6"
+                  },
+                  "source": {
+                    "columns": [
+                      "usuarioId"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "SessaoAcesso"
+                  },
+                  "target": {
+                    "columns": [
+                      "id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "Usuario"
+                  }
+                }
+              ],
+              "indexes": [
+                {
+                  "columns": [
+                    "expiraEm"
+                  ],
+                  "name": "SessaoAcesso_expiraEm_idx_775818ab",
+                  "prefix": "SessaoAcesso_expiraEm_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
+                    "usuarioId"
+                  ],
+                  "name": "SessaoAcesso_usuarioId_idx_5f01c7d6",
+                  "prefix": "SessaoAcesso_usuarioId_idx",
+                  "unique": false
+                }
+              ],
+              "primaryKey": {
+                "columns": [
+                  "tokenHash"
+                ]
+              },
+              "uniques": []
+            },
+            "TentativaAcesso": {
+              "columns": {
+                "chave": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": false
+                },
+                "inicioJanela": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "dataType": "pg/timestamptz",
+                  "default": {
+                    "expression": "now()",
+                    "kind": "function"
+                  },
+                  "nullable": false,
+                  "typeParams": {
+                    "precision": 3
+                  }
+                },
+                "quantidade": {
+                  "codecId": "pg/int4@1",
+                  "dataType": "pg/int4",
+                  "default": {
+                    "kind": "literal",
+                    "value": 0
+                  },
+                  "nullable": false
+                }
+              },
+              "foreignKeys": [],
+              "indexes": [],
+              "primaryKey": {
+                "columns": [
+                  "chave"
+                ]
+              },
+              "uniques": []
+            },
             "TurnoCaixa": {
               "checks": [
                 {
@@ -3002,7 +3407,7 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "a1230eb8d352b43be19f9000d67ba260d3b38a6d6878f817e2d36db23684dd52"
+    "storageHash": "d2b8b96a78504b574255554d2d3b69dd3ee73e53b164b7e10155e4de0fa89a20"
   },
   "execution": {
     "executionHash": "717c3e9067de72b4bcc7c5c93d7e67bfe0007a85a37da0a54287eca3f9cb8704",

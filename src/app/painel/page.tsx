@@ -4,7 +4,9 @@ import React, { useEffect, useState, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import { CalculadoraFinanceira } from "@/domain/services/CalculadoraFinanceira";
 import { obterSessaoAtualAction, encerrarSessaoAction, SessaoOperador } from "@/actions/autenticacao";
-import { obterResumoTurnoAction } from "@/actions/turno";
+import { obterDadosPdvAction } from "@/actions/pagamentos";
+import { FeedNotificacoes } from "@/presentation/components/FeedNotificacoes";
+import { ResumoItensComanda } from "@/presentation/components/ResumoItensComanda";
 import {
   listarComandasAbertasPainelAction,
   abrirComandaAction,
@@ -22,6 +24,9 @@ export default function PaginaPainelSalao() {
   const [produtosDisponiveis, setProdutosDisponiveis] = useState<Array<{ id: number; nome: string; precoCentavos: number }>>([]);
   const [comandaSelecionadaId, setComandaSelecionadaId] = useState<number | null>(null);
 
+  const [totalMesas, setTotalMesas] = useState(15);
+  const [modoPapel, setModoPapel] = useState(false);
+  const [busca, setBusca] = useState("");
   const [mesaNova, setMesaNova] = useState<number | null>(1);
   const [nomeClienteNovo, setNomeClienteNovo] = useState("");
   const [observacaoItem, setObservacaoItem] = useState("");
@@ -30,24 +35,22 @@ export default function PaginaPainelSalao() {
   const [erroPinModal, setErroPinModal] = useState<string | null>(null);
 
   const atualizarTudo = useCallback(async () => {
-    const lista = await listarComandasAbertasPainelAction();
-    setComandas(lista);
-    const turno = await obterResumoTurnoAction();
-    setProdutosDisponiveis(turno.produtosDia.filter((p) => p.disponivel));
+    try {
+      const dados = await obterDadosPdvAction();
+      setComandas(dados.comandasAbertas); setProdutosDisponiveis(dados.produtos); setTotalMesas(dados.totalMesas);
+      setModoPapel(dados.modoOperacao === "COMANDA_PAPEL");
+    } catch { setAviso({ tipo: "erro", texto: "Não foi possível atualizar. Confira a conexão e sua sessão." }); }
   }, []);
-
   useEffect(() => {
-    obterSessaoAtualAction().then((user) => {
-      if (!user) {
-        router.push("/login");
-        return;
-      }
-      setSessao(user);
-      atualizarTudo();
-    });
-
-    const intervalo = setInterval(atualizarTudo, 3000);
-    return () => clearInterval(intervalo);
+    let cancelado = false;
+    let intervalo: ReturnType<typeof setInterval> | undefined;
+    obterSessaoAtualAction().then(async usuario => {
+      if (cancelado) return;
+      if (!usuario) { router.push("/login"); return; }
+      setSessao(usuario); await atualizarTudo();
+      if (!cancelado) intervalo = setInterval(atualizarTudo, 3000);
+    }).catch(() => setAviso({ tipo: "erro", texto: "Servidor indisponível." }));
+    return () => { cancelado = true; if (intervalo) clearInterval(intervalo); };
   }, [router, atualizarTudo]);
 
   async function handleAbrirComanda(e: React.FormEvent) {
@@ -88,7 +91,7 @@ export default function PaginaPainelSalao() {
 
   async function handleCancelarItem(itemId: number, pinGerente?: string) {
     const res = await cancelarItemComandaAction(itemId, pinGerente);
-    if (res.exigePinGerente) {
+    if (!res.sucesso && "exigePinGerente" in res && res.exigePinGerente) {
       setItemParaCancelar(itemId);
       setErroPinModal(pinGerente ? res.erro || "PIN inválido." : null);
       return;
@@ -152,6 +155,7 @@ export default function PaginaPainelSalao() {
         </div>
       )}
 
+      {modoPapel && <p className="bg-amber-100 p-3 rounded">Comanda de Papel: os lançamentos são feitos no PDV. O salão será usado quando os tablets estiverem em operação.</p>}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-3">
         {/* Coluna 1: Abrir Nova Comanda e Listar Abertas */}
         <div className="lg:col-span-4 space-y-3">
@@ -161,14 +165,14 @@ export default function PaginaPainelSalao() {
               <button type="button" onClick={() => setMesaNova(null)} className={`px-2 py-1 rounded text-xs font-bold cursor-pointer ${mesaNova === null ? "bg-slate-900 text-white" : "bg-slate-100"}`}>
                 Balcão
               </button>
-              {Array.from({ length: 15 }, (_, i) => i + 1).map((m) => (
+              {Array.from({ length: totalMesas }, (_, i) => i + 1).map((m) => (
                 <button key={m} type="button" onClick={() => setMesaNova(m)} className={`w-7 py-1 rounded text-xs font-bold cursor-pointer ${mesaNova === m ? "bg-emerald-600 text-white" : "bg-slate-100"}`}>
                   {m}
                 </button>
               ))}
             </div>
             <div className="flex gap-2">
-              <input type="text" placeholder="Nome do cliente (opcional)" value={nomeClienteNovo} onChange={(e) => setNomeClienteNovo(e.target.value)} className="flex-1 border rounded px-2.5 py-1.5 text-xs" />
+              <input required type="text" placeholder="Nome do responsável (obrigatório)" value={nomeClienteNovo} onChange={(e) => setNomeClienteNovo(e.target.value)} className="flex-1 border rounded px-2.5 py-1.5 text-xs" />
               <button type="submit" className="bg-emerald-600 text-white px-3 py-1.5 rounded text-xs font-extrabold cursor-pointer">
                 + Abrir
               </button>
@@ -176,9 +180,10 @@ export default function PaginaPainelSalao() {
           </form>
 
           <div className="bg-white rounded-xl shadow p-3 space-y-2">
-            <h2 className="font-black text-xs text-slate-800 uppercase">Comandas Abertas ({comandas.length})</h2>
+            <input aria-label="Buscar comanda" placeholder="Buscar nome, mesa ou número" value={busca} onChange={e => setBusca(e.target.value)} className="w-full border rounded p-2" />
+          <h2 className="font-black text-xs text-slate-800 uppercase">Comandas Abertas ({comandas.length})</h2>
             <div className="space-y-1.5 max-h-96 overflow-y-auto">
-              {comandas.map((c) => (
+              {comandas.filter(c => (c.codigoDiario + " " + c.numeroMesa + " " + c.nomeResponsavel).toLowerCase().includes(busca.toLowerCase())).map((c) => (
                 <button
                   key={c.id}
                   type="button"
@@ -191,6 +196,7 @@ export default function PaginaPainelSalao() {
                     <p className="text-xs font-black text-slate-900">
                       {c.numeroMesa ? `Mesa ${c.numeroMesa}` : "Balcão"} • {c.nomeResponsavel}
                     </p>
+                    <ResumoItensComanda itens={c.itens} />
                     <p className="text-[10px] text-slate-500">Código: {c.codigoDiario}</p>
                   </div>
                   <strong className="text-xs text-emerald-800">
@@ -240,21 +246,24 @@ export default function PaginaPainelSalao() {
                 <div key={item.id} className={`py-2 flex justify-between items-start gap-2 text-xs ${item.cancelado ? "opacity-50 line-through bg-red-50 px-1.5 rounded" : ""}`}>
                   <div>
                     <p className="font-bold">{item.quantidade}x {item.nomeHistorico}</p>
+                    <p>Entregue: {item.quantidadeEntregue}/{item.quantidade}</p>
                     {item.observacao && <p className="text-[11px] font-bold text-amber-800">Obs: {item.observacao}</p>}
                     <p className="text-[10px] text-slate-500">Por: {item.autorNome}</p>
                   </div>
                   {!item.cancelado && (
                     <div className="flex gap-1 shrink-0">
+                      {!item.entregue && item.quantidade - item.quantidadeEntregue > 1 && <button type="button" onClick={async () => { const resultado = await marcarItemEntregueAction(item.id, 1); if (!resultado.sucesso) setAviso({ tipo: "erro", texto: resultado.erro }); await atualizarTudo(); }} className="border rounded p-2">Entregar 1</button>}
                       {!item.entregue ? (
                         <button
                           type="button"
                           onClick={async () => {
-                            await marcarItemEntregueAction(item.id);
+                            const resultado = await marcarItemEntregueAction(item.id);
+                            if (!resultado.sucesso) setAviso({ tipo: "erro", texto: resultado.erro });
                             atualizarTudo();
                           }}
                           className="bg-blue-600 text-white px-2 py-1 rounded text-[11px] font-bold cursor-pointer"
                         >
-                          Entregar
+                          Entregar restante
                         </button>
                       ) : (
                         <span className="bg-emerald-100 text-emerald-800 px-2 py-1 rounded text-[11px] font-bold">Entregue</span>
@@ -274,6 +283,7 @@ export default function PaginaPainelSalao() {
           )}
         </div>
       </div>
+      <FeedNotificacoes />
     </div>
   );
 }

@@ -17,6 +17,7 @@ export class Comanda {
     public readonly numeroMesa: number | null,
     public readonly nomeCliente: string,
     itensIniciais: ItemComanda[] = [],
+    public readonly versao: number = 0,
   ) {
     this.itens = [...itensIniciais];
   }
@@ -31,6 +32,12 @@ export class Comanda {
         acumulador + item.produto.precoCentavos * item.quantidade,
       0,
     );
+  }
+
+  public calcularSubtotalItemCentavos(itemId: string): number {
+    const item = this.itens.find(item => item.id === itemId);
+    if (!item) throw new Error("Item não encontrado.");
+    return item.produto.precoCentavos * item.quantidade;
   }
 
   public adicionarItem(item: ItemComanda): void {

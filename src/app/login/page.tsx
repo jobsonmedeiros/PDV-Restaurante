@@ -57,7 +57,7 @@ export default function PaginaLogin() {
     setCarregando(true);
     setErro("");
 
-    const resposta = await autenticarOperadorAction(pin, false);
+    const resposta = await autenticarOperadorAction(pin, false, selecionadoId ?? undefined);
     setCarregando(false);
 
     if (!resposta.sucesso || !resposta.operador) {

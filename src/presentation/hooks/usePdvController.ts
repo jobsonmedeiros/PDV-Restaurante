@@ -1,6 +1,6 @@
 ﻿"use client";
 
-import { useState, useMemo, useCallback, useEffect } from "react";
+import { useState, useMemo, useCallback, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { Produto } from "@/domain/entities/Produto";
 import { Comanda, ItemComanda } from "@/domain/entities/Comanda";
@@ -10,6 +10,8 @@ import {
   RegistroPagamentoEletronico,
   MovimentacaoNota,
 } from "@/domain/services/CalculadoraFinanceira";
+import { lancarItemComandaAction, cancelarItemComandaAction } from "@/actions/comandas";
+import type { DadosVenda } from "@/application/use-cases/RegistrarVendaUseCase";
 import { RemoverItemComandaUseCase } from "@/application/use-cases/RemoverItemComandaUseCase";
 import { ValidadorAutorizacaoGerentePrisma } from "@/infrastructure/security/ValidadorAutorizacaoGerente";
 import {
@@ -45,6 +47,12 @@ const removerItemUseCase = new RemoverItemComandaUseCase(validadorGerente);
 
 export function usePdvController() {
   const router = useRouter();
+  const [finalizando, setFinalizando] = useState(false);
+  const [finalizacaoIncerta, setFinalizacaoIncerta] = useState(false);
+  const enviando = useRef(false);
+  const sincronizando = useRef(false);
+  const vendaPendente = useRef<DadosVenda | null>(null);
+  const contextoPagamento = useRef<{ comandaId: number; versao: number } | null>(null);
   const [operadorLogado, setOperadorLogado] =
     useState<OperadorAutenticado | null>(null);
   const [verificandoSessao, setVerificandoSessao] = useState<boolean>(true);
@@ -92,6 +100,9 @@ export function usePdvController() {
   });
 
   const sincronizarComBanco = useCallback(async () => {
+    if (sincronizando.current || enviando.current) return;
+    sincronizando.current = true;
+    try {
     const dados = await obterDadosPdvAction();
     setModoOperacao(dados.modoOperacao);
     setTotalMesas(dados.totalMesas);
@@ -144,16 +155,23 @@ export function usePdvController() {
   }, []);
 
   useEffect(() => {
-    obterSessaoAtualAction().then((sessao) => {
-      if (
-        sessao &&
-        (sessao.perfil === "CAIXA" || sessao.perfil === "GERENTE")
-      ) {
+    let cancelado = false;
+    let intervalo: ReturnType<typeof setInterval> | undefined;
+    obterSessaoAtualAction().then(async sessao => {
+      if (cancelado) return;
+      if (sessao && (sessao.perfil === "CAIXA" || sessao.perfil === "GERENTE")) {
         setOperadorLogado(sessao);
+        const pendente = sessionStorage.getItem("pdv-venda-pendente");
+        if (pendente) {
+          try { vendaPendente.current = JSON.parse(pendente); setFinalizacaoIncerta(true); }
+          catch { sessionStorage.removeItem("pdv-venda-pendente"); }
+        }
+        await sincronizarComBanco();
+        if (!cancelado) intervalo = setInterval(sincronizarComBanco, 3000);
       }
       setVerificandoSessao(false);
-    });
-    sincronizarComBanco();
+    }).catch(() => { setVerificandoSessao(false); setAvisoTela({ tipo: "erro", texto: "Servidor indisponível. Tente entrar novamente." }); });
+    return () => { cancelado = true; if (intervalo) clearInterval(intervalo); };
   }, [sincronizarComBanco]);
 
   const comandaAtiva = useMemo(() => {
@@ -211,7 +229,7 @@ export function usePdvController() {
   );
 
   function possuiPermissaoCaixa(): boolean {
-    if (!operadorLogado) return false;
+    if (!operadorLogado || enviando.current || vendaPendente.current) return false;
     return (
       operadorLogado.perfil === "CAIXA" || operadorLogado.perfil === "GERENTE"
     );
@@ -324,8 +342,13 @@ export function usePdvController() {
     sincronizarComBanco();
   }
 
-  function adicionarItemComanda(produto: Produto) {
+  async function adicionarItemComanda(produto: Produto) {
     if (!comandaAtiva || !operadorLogado || !possuiPermissaoCaixa()) return;
+    if (modoOperacao === "PEDIDOS_SALAO") {
+      const resultado = await lancarItemComandaAction({ comandaId: comandaAtiva.id, produtoId: produto.id, quantidade: 1 });
+      if (!resultado.sucesso) setAvisoTela({ tipo: "erro", texto: resultado.erro });
+      await sincronizarComBanco(); return;
+    }
     const item: ItemComanda = {
       id: `${Date.now()}-${Math.random()}`,
       produto,
@@ -339,6 +362,18 @@ export function usePdvController() {
 
   async function solicitarRemocaoItem(itemId: string) {
     if (!comandaAtiva || !operadorLogado || !possuiPermissaoCaixa()) return;
+    if (modoOperacao === "PEDIDOS_SALAO") {
+      const resultado = await cancelarItemComandaAction(Number(itemId));
+      if (!resultado.sucesso && "exigePinGerente" in resultado && resultado.exigePinGerente) {
+        setModalPin({ aberto: true, titulo: "Autorizar cancelamento", descricao: resultado.erro, erro: null,
+          acaoPendente: async pin => {
+            const tentativa = await cancelarItemComandaAction(Number(itemId), pin);
+            if (!tentativa.sucesso) { setModalPin(m => ({ ...m, erro: tentativa.erro })); return; }
+            setModalPin(m => ({ ...m, aberto: false })); await sincronizarComBanco();
+          } });
+      } else if (!resultado.sucesso) setAvisoTela({ tipo: "erro", texto: resultado.erro });
+      await sincronizarComBanco(); return;
+    }
     const resultado = await removerItemUseCase.executar({
       comanda: comandaAtiva,
       itemId,
@@ -387,6 +422,7 @@ export function usePdvController() {
     const centavos =
       CalculadoraFinanceira.converterTextoParaCentavos(valorTexto);
     if (centavos <= 0) return;
+    contextoPagamento.current ??= comandaAtiva ? { comandaId: comandaAtiva.id, versao: comandaAtiva.versao } : null;
     setPagamentos((atual) => [
       ...atual,
       { id: String(Date.now()), forma, valorCentavos: centavos },
@@ -398,6 +434,7 @@ export function usePdvController() {
     const centavos =
       CalculadoraFinanceira.converterTextoParaCentavos(valorTexto);
     if (centavos <= 0) return;
+    contextoPagamento.current ??= comandaAtiva ? { comandaId: comandaAtiva.id, versao: comandaAtiva.versao } : null;
     setMovimentacoesNotas((atual) => [
       ...atual,
       { id: String(Date.now()), tipo, valorCentavos: centavos },
@@ -414,59 +451,56 @@ export function usePdvController() {
   }
 
   async function finalizarAtendimento() {
-    if (!comandaAtiva || !possuiPermissaoCaixa()) {
-      setAvisoTela({
-        tipo: "erro",
-        texto: "Apenas CAIXA ou GERENTE podem finalizar contas.",
-      });
-      return;
+    if (enviando.current || !operadorLogado) return;
+    if (!vendaPendente.current && !comandaAtiva) return;
+    const dados: DadosVenda = vendaPendente.current ?? {
+      chaveOperacao: crypto.randomUUID(), modoOperacao,
+      comandaSalaoId: modoOperacao === "PEDIDOS_SALAO" ? comandaAtiva!.id : undefined,
+      versaoComanda: contextoPagamento.current?.versao ?? comandaAtiva!.versao,
+      numeroComandaPapel, numeroMesa: mesaPapelSelecionada,
+      itens: comandaAtiva!.listarItens().map(i => ({ produtoId: i.produto.id, quantidade: i.quantidade, precoUnitarioCentavos: i.produto.precoCentavos })),
+      pagamentosEletronicos: pagamentos, movimentacoesNotas,
+    };
+    if (contextoPagamento.current && contextoPagamento.current.comandaId !== comandaAtiva?.id && !vendaPendente.current) {
+      setAvisoTela({ tipo: "erro", texto: "Os pagamentos pertencem a outra comanda. Limpe a conferência e registre novamente." }); return;
     }
-
-    const itensMapeados = comandaAtiva.listarItens().map((i) => ({
-      produtoId: i.produto.id,
-      nomeHistorico: i.produto.nome,
-      quantidade: i.quantidade,
-      precoUnitarioCentavos: i.produto.precoCentavos,
-      inseridoPorId: i.inseridoPorId,
-    }));
-
-    const resultado = await finalizarVendaPdvAction({
-      modoOperacao,
-      comandaSalaoId:
-        modoOperacao === "PEDIDOS_SALAO" ? comandaAtiva.id : undefined,
-      numeroComandaPapel,
-      numeroMesa: mesaPapelSelecionada,
-      itens: itensMapeados,
-      pagamentosEletronicos: pagamentos,
-      movimentacoesNotas,
-    });
-
-    if (!resultado.sucesso) {
-      setAvisoTela({
-        tipo: "erro",
-        texto: resultado.erro || "Não foi possível finalizar.",
-      });
-      return;
+    enviando.current = true; setFinalizando(true);
+    vendaPendente.current = dados;
+    try {
+      sessionStorage.setItem("pdv-venda-pendente", JSON.stringify(dados));
+      const resultado = await finalizarVendaPdvAction(dados);
+      vendaPendente.current = null; sessionStorage.removeItem("pdv-venda-pendente"); setFinalizacaoIncerta(false);
+      if (!resultado.sucesso) { setAvisoTela({ tipo: "erro", texto: resultado.erro }); return; }
+      if (dados.modoOperacao === "COMANDA_PAPEL") { setComandaPapel(new Comanda(0, "", null, "Comanda Papel")); setNumeroComandaPapel(""); setMesaPapelSelecionada(null); }
+      setPagamentos([]); setMovimentacoesNotas([]); contextoPagamento.current = null;
+      setAvisoTela({ tipo: "sucesso", texto: "Venda " + resultado.codigoDiario + " registrada com confirmação manual." });
+      router.push("/vendas/" + resultado.comandaId + "/recibo");
+    } catch {
+      setFinalizacaoIncerta(true);
+      setAvisoTela({ tipo: "erro", texto: "A resposta do servidor não chegou. Clique em Verificar fechamento para consultar a mesma operação com segurança." });
+    } finally {
+      enviando.current = false; setFinalizando(false); await sincronizarComBanco();
     }
+  }
 
-    if (modoOperacao === "COMANDA_PAPEL") {
-      setComandaPapel(new Comanda(0, "", null, "Comanda Papel"));
-      setNumeroComandaPapel("");
-      setMesaPapelSelecionada(null);
+  function selecionarComanda(id: number) {
+    if (enviando.current || vendaPendente.current) return;
+    if (pagamentos.length || movimentacoesNotas.length) {
+      setAvisoTela({ tipo: "erro", texto: "Limpe a conferência de pagamento antes de trocar de comanda." }); return;
     }
-
-    setPagamentos([]);
-    setMovimentacoesNotas([]);
-    await sincronizarComBanco();
-    setAvisoTela({
-      tipo: "sucesso",
-      texto: `Venda ${resultado.codigoDiario} salva no banco! Troco: ${CalculadoraFinanceira.formatarMoedaBRL(resultado.trocoCentavos || 0)}`,
-    });
+    contextoPagamento.current = null; setComandaSalaoId(id);
+  }
+  function limparConferencia() {
+    if (enviando.current || vendaPendente.current) return;
+    setPagamentos([]); setMovimentacoesNotas([]); contextoPagamento.current = null;
   }
 
   return {
     operadorLogado,
     verificandoSessao,
+    finalizando,
+    finalizacaoIncerta,
+    limparConferencia,
     autenticarOperador,
     encerrarSessaoOperador,
     modoOperacao,
@@ -476,7 +510,7 @@ export function usePdvController() {
     comandaAtiva,
     comandasSalao,
     comandaSalaoId,
-    setComandaSalaoId,
+    setComandaSalaoId: selecionarComanda,
     numeroComandaPapel,
     setNumeroComandaPapel,
     mesaPapelSelecionada,

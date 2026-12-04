@@ -37,7 +37,7 @@ export default function PaginaPDV() {
 
   const modoSalaoAtivo = pdv.modoOperacao === "PEDIDOS_SALAO";
   return (
-    <div className="h-screen overflow-hidden bg-slate-100 p-2.5 flex flex-col gap-2">
+    <div className="min-h-screen bg-slate-100 p-2.5 flex flex-col gap-2">
       <ModalPinGerente
         aberto={pdv.modalPin.aberto}
         titulo={pdv.modalPin.titulo}

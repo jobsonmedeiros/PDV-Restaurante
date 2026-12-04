@@ -18,7 +18,7 @@ import type {
 } from '@prisma/orm-postgres/contract-types';
 
 export type StorageHash =
-  StorageHashBase<'a1230eb8d352b43be19f9000d67ba260d3b38a6d6878f817e2d36db23684dd52'>;
+  StorageHashBase<'d2b8b96a78504b574255554d2d3b69dd3ee73e53b164b7e10155e4de0fa89a20'>;
 export type ExecutionHash =
   ExecutionHashBase<'717c3e9067de72b4bcc7c5c93d7e67bfe0007a85a37da0a54287eca3f9cb8704'>;
 export type ProfileHash =
@@ -406,6 +406,7 @@ export namespace Models {
   };
   export type public_Comanda = {
     abertaEm: FieldOutputTypes['public']['Comanda']['abertaEm'];
+    chaveOperacao: FieldOutputTypes['public']['Comanda']['chaveOperacao'];
     codigoDiario: FieldOutputTypes['public']['Comanda']['codigoDiario'];
     criadoPorId: FieldOutputTypes['public']['Comanda']['criadoPorId'];
     fechadaEm: FieldOutputTypes['public']['Comanda']['fechadaEm'];
@@ -413,9 +414,12 @@ export namespace Models {
     mesaId: FieldOutputTypes['public']['Comanda']['mesaId'];
     nomeResponsavel: FieldOutputTypes['public']['Comanda']['nomeResponsavel'];
     numeroComandaPapel: FieldOutputTypes['public']['Comanda']['numeroComandaPapel'];
+    resumoOperacao: FieldOutputTypes['public']['Comanda']['resumoOperacao'];
     status: FieldOutputTypes['public']['Comanda']['status'];
+    trocoCentavos: FieldOutputTypes['public']['Comanda']['trocoCentavos'];
     turnoId: FieldOutputTypes['public']['Comanda']['turnoId'];
     valorTotalCentavos: FieldOutputTypes['public']['Comanda']['valorTotalCentavos'];
+    versao: FieldOutputTypes['public']['Comanda']['versao'];
     criadoPor: public_Usuario;
     itens: public_ItemComanda[];
     mesa: public_Mesa | null;
@@ -441,11 +445,13 @@ export namespace Models {
   };
   export type public_ItemComanda = {
     autorId: FieldOutputTypes['public']['ItemComanda']['autorId'];
+    autorNome: FieldOutputTypes['public']['ItemComanda']['autorNome'];
     cancelado: FieldOutputTypes['public']['ItemComanda']['cancelado'];
     canceladoPorId: FieldOutputTypes['public']['ItemComanda']['canceladoPorId'];
     comandaId: FieldOutputTypes['public']['ItemComanda']['comandaId'];
     criadoEm: FieldOutputTypes['public']['ItemComanda']['criadoEm'];
     entregue: FieldOutputTypes['public']['ItemComanda']['entregue'];
+    entregueEm: FieldOutputTypes['public']['ItemComanda']['entregueEm'];
     entreguePorId: FieldOutputTypes['public']['ItemComanda']['entreguePorId'];
     id: FieldOutputTypes['public']['ItemComanda']['id'];
     nomeHistorico: FieldOutputTypes['public']['ItemComanda']['nomeHistorico'];
@@ -453,6 +459,7 @@ export namespace Models {
     precoUnitarioCentavos: FieldOutputTypes['public']['ItemComanda']['precoUnitarioCentavos'];
     produtoId: FieldOutputTypes['public']['ItemComanda']['produtoId'];
     quantidade: FieldOutputTypes['public']['ItemComanda']['quantidade'];
+    quantidadeEntregue: FieldOutputTypes['public']['ItemComanda']['quantidadeEntregue'];
     subtotalCentavos: FieldOutputTypes['public']['ItemComanda']['subtotalCentavos'];
     autor: public_Usuario;
     canceladoPor: public_Usuario | null;
@@ -513,6 +520,21 @@ export namespace Models {
     itensComanda: public_ItemComanda[];
     readonly [RelationKeys]?: 'categoria' | 'itensComanda';
   };
+  export type public_SessaoAcesso = {
+    credencialHash: FieldOutputTypes['public']['SessaoAcesso']['credencialHash'];
+    criadoEm: FieldOutputTypes['public']['SessaoAcesso']['criadoEm'];
+    expiraEm: FieldOutputTypes['public']['SessaoAcesso']['expiraEm'];
+    tokenHash: FieldOutputTypes['public']['SessaoAcesso']['tokenHash'];
+    usuarioId: FieldOutputTypes['public']['SessaoAcesso']['usuarioId'];
+    usuario: public_Usuario;
+    readonly [RelationKeys]?: 'usuario';
+  };
+  export type public_TentativaAcesso = {
+    chave: FieldOutputTypes['public']['TentativaAcesso']['chave'];
+    inicioJanela: FieldOutputTypes['public']['TentativaAcesso']['inicioJanela'];
+    quantidade: FieldOutputTypes['public']['TentativaAcesso']['quantidade'];
+    readonly [RelationKeys]?: never;
+  };
   export type public_TurnoCaixa = {
     abertoEm: FieldOutputTypes['public']['TurnoCaixa']['abertoEm'];
     fechadoEm: FieldOutputTypes['public']['TurnoCaixa']['fechadoEm'];
@@ -539,6 +561,7 @@ export namespace Models {
     itensEntregues: public_ItemComanda[];
     itensInseridos: public_ItemComanda[];
     logsAuditoria: public_LogAuditoria[];
+    sessoes: public_SessaoAcesso[];
     turnosAbertos: public_TurnoCaixa[];
     readonly [RelationKeys]?:
       | 'comandasCriadas'
@@ -546,6 +569,7 @@ export namespace Models {
       | 'itensEntregues'
       | 'itensInseridos'
       | 'logsAuditoria'
+      | 'sessoes'
       | 'turnosAbertos';
   };
 }
@@ -562,6 +586,8 @@ export declare const models: {
     MovimentacaoCaixa: Models.public_MovimentacaoCaixa;
     Pagamento: Models.public_Pagamento;
     Produto: Models.public_Produto;
+    SessaoAcesso: Models.public_SessaoAcesso;
+    TentativaAcesso: Models.public_TentativaAcesso;
     TurnoCaixa: Models.public_TurnoCaixa;
     Usuario: Models.public_Usuario;
   };
@@ -639,6 +665,12 @@ type ContractBase = Omit<
                   readonly typeParams: { readonly precision: 3 };
                   readonly many: false;
                 };
+                readonly chaveOperacao: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
                 readonly codigoDiario: {
                   readonly dataType: 'pg/text';
                   readonly codecId: 'pg/text@1';
@@ -686,6 +718,12 @@ type ContractBase = Omit<
                   readonly nullable: true;
                   readonly many: false;
                 };
+                readonly resumoOperacao: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
                 readonly status: {
                   readonly dataType: 'pg/text';
                   readonly codecId: 'pg/text@1';
@@ -693,6 +731,16 @@ type ContractBase = Omit<
                   readonly default: {
                     readonly kind: 'literal';
                     readonly value: DefaultLiteralValue<'pg/text@1', 'ABERTA'>;
+                  };
+                  readonly many: false;
+                };
+                readonly trocoCentavos: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/int4@1', 0>;
                   };
                   readonly many: false;
                 };
@@ -712,9 +760,22 @@ type ContractBase = Omit<
                   };
                   readonly many: false;
                 };
+                readonly versao: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/int4@1', 0>;
+                  };
+                  readonly many: false;
+                };
               };
               primaryKey: { readonly columns: readonly ['id'] };
-              uniques: readonly [{ readonly columns: readonly ['codigoDiario'] }];
+              uniques: readonly [
+                { readonly columns: readonly ['codigoDiario'] },
+                { readonly columns: readonly ['chaveOperacao'] },
+              ];
               indexes: readonly [
                 {
                   readonly name: 'Comanda_criadoPorId_idx_b3526585';
@@ -891,6 +952,16 @@ type ContractBase = Omit<
                   readonly nullable: false;
                   readonly many: false;
                 };
+                readonly autorNome: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/text@1', ''>;
+                  };
+                  readonly many: false;
+                };
                 readonly cancelado: {
                   readonly dataType: 'pg/bool';
                   readonly codecId: 'pg/bool@1';
@@ -929,6 +1000,13 @@ type ContractBase = Omit<
                     readonly kind: 'literal';
                     readonly value: DefaultLiteralValue<'pg/bool@1', false>;
                   };
+                  readonly many: false;
+                };
+                readonly entregueEm: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly nullable: true;
+                  readonly typeParams: { readonly precision: 3 };
                   readonly many: false;
                 };
                 readonly entreguePorId: {
@@ -978,6 +1056,16 @@ type ContractBase = Omit<
                   readonly default: {
                     readonly kind: 'literal';
                     readonly value: DefaultLiteralValue<'pg/int4@1', 1>;
+                  };
+                  readonly many: false;
+                };
+                readonly quantidadeEntregue: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/int4@1', 0>;
                   };
                   readonly many: false;
                 };
@@ -1441,6 +1529,105 @@ type ContractBase = Omit<
                 },
               ];
             };
+            readonly SessaoAcesso: {
+              columns: {
+                readonly credencialHash: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly criadoEm: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly nullable: false;
+                  readonly default: { readonly kind: 'function'; readonly expression: 'now()' };
+                  readonly typeParams: { readonly precision: 3 };
+                  readonly many: false;
+                };
+                readonly expiraEm: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly nullable: false;
+                  readonly typeParams: { readonly precision: 3 };
+                  readonly many: false;
+                };
+                readonly tokenHash: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly usuarioId: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+              };
+              primaryKey: { readonly columns: readonly ['tokenHash'] };
+              uniques: readonly [];
+              indexes: readonly [
+                {
+                  readonly name: 'SessaoAcesso_expiraEm_idx_775818ab';
+                  readonly prefix: 'SessaoAcesso_expiraEm_idx';
+                  readonly columns: readonly ['expiraEm'];
+                  readonly unique: false;
+                },
+                {
+                  readonly name: 'SessaoAcesso_usuarioId_idx_5f01c7d6';
+                  readonly prefix: 'SessaoAcesso_usuarioId_idx';
+                  readonly columns: readonly ['usuarioId'];
+                  readonly unique: false;
+                },
+              ];
+              foreignKeys: readonly [
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'SessaoAcesso';
+                    readonly columns: readonly ['usuarioId'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'Usuario';
+                    readonly columns: readonly ['id'];
+                  };
+                },
+              ];
+            };
+            readonly TentativaAcesso: {
+              columns: {
+                readonly chave: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly inicioJanela: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly nullable: false;
+                  readonly default: { readonly kind: 'function'; readonly expression: 'now()' };
+                  readonly typeParams: { readonly precision: 3 };
+                  readonly many: false;
+                };
+                readonly quantidade: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/int4@1', 0>;
+                  };
+                  readonly many: false;
+                };
+              };
+              primaryKey: { readonly columns: readonly ['chave'] };
+              uniques: readonly [];
+              indexes: readonly [];
+              foreignKeys: readonly [];
+            };
             readonly TurnoCaixa: {
               columns: {
                 readonly abertoEm: {
@@ -1645,6 +1832,14 @@ type ContractBase = Omit<
     };
     readonly Pagamento: { readonly namespace: 'public' & NamespaceId; readonly model: 'Pagamento' };
     readonly Produto: { readonly namespace: 'public' & NamespaceId; readonly model: 'Produto' };
+    readonly SessaoAcesso: {
+      readonly namespace: 'public' & NamespaceId;
+      readonly model: 'SessaoAcesso';
+    };
+    readonly TentativaAcesso: {
+      readonly namespace: 'public' & NamespaceId;
+      readonly model: 'TentativaAcesso';
+    };
     readonly TurnoCaixa: {
       readonly namespace: 'public' & NamespaceId;
       readonly model: 'TurnoCaixa';
@@ -1708,6 +1903,10 @@ type ContractBase = Omit<
                   readonly typeParams: { readonly precision: 3 };
                 };
               };
+              readonly chaveOperacao: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
               readonly codigoDiario: {
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
@@ -1740,15 +1939,27 @@ type ContractBase = Omit<
                 readonly nullable: true;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
               };
+              readonly resumoOperacao: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
               readonly status: {
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly trocoCentavos: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
               };
               readonly turnoId: {
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
               };
               readonly valorTotalCentavos: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly versao: {
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
               };
@@ -1815,6 +2026,7 @@ type ContractBase = Omit<
               readonly namespaceId: 'public';
               readonly fields: {
                 readonly abertaEm: { readonly column: 'abertaEm' };
+                readonly chaveOperacao: { readonly column: 'chaveOperacao' };
                 readonly codigoDiario: { readonly column: 'codigoDiario' };
                 readonly criadoPorId: { readonly column: 'criadoPorId' };
                 readonly fechadaEm: { readonly column: 'fechadaEm' };
@@ -1822,9 +2034,12 @@ type ContractBase = Omit<
                 readonly mesaId: { readonly column: 'mesaId' };
                 readonly nomeResponsavel: { readonly column: 'nomeResponsavel' };
                 readonly numeroComandaPapel: { readonly column: 'numeroComandaPapel' };
+                readonly resumoOperacao: { readonly column: 'resumoOperacao' };
                 readonly status: { readonly column: 'status' };
+                readonly trocoCentavos: { readonly column: 'trocoCentavos' };
                 readonly turnoId: { readonly column: 'turnoId' };
                 readonly valorTotalCentavos: { readonly column: 'valorTotalCentavos' };
+                readonly versao: { readonly column: 'versao' };
               };
             };
           };
@@ -1922,6 +2137,10 @@ type ContractBase = Omit<
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
               };
+              readonly autorNome: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
               readonly cancelado: {
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/bool@1' };
@@ -1945,6 +2164,14 @@ type ContractBase = Omit<
               readonly entregue: {
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/bool@1' };
+              };
+              readonly entregueEm: {
+                readonly nullable: true;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly typeParams: { readonly precision: 3 };
+                };
               };
               readonly entreguePorId: {
                 readonly nullable: true;
@@ -1971,6 +2198,10 @@ type ContractBase = Omit<
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
               };
               readonly quantidade: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly quantidadeEntregue: {
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
               };
@@ -2046,11 +2277,13 @@ type ContractBase = Omit<
               readonly namespaceId: 'public';
               readonly fields: {
                 readonly autorId: { readonly column: 'autorId' };
+                readonly autorNome: { readonly column: 'autorNome' };
                 readonly cancelado: { readonly column: 'cancelado' };
                 readonly canceladoPorId: { readonly column: 'canceladoPorId' };
                 readonly comandaId: { readonly column: 'comandaId' };
                 readonly criadoEm: { readonly column: 'criadoEm' };
                 readonly entregue: { readonly column: 'entregue' };
+                readonly entregueEm: { readonly column: 'entregueEm' };
                 readonly entreguePorId: { readonly column: 'entreguePorId' };
                 readonly id: { readonly column: 'id' };
                 readonly nomeHistorico: { readonly column: 'nomeHistorico' };
@@ -2058,6 +2291,7 @@ type ContractBase = Omit<
                 readonly precoUnitarioCentavos: { readonly column: 'precoUnitarioCentavos' };
                 readonly produtoId: { readonly column: 'produtoId' };
                 readonly quantidade: { readonly column: 'quantidade' };
+                readonly quantidadeEntregue: { readonly column: 'quantidadeEntregue' };
                 readonly subtotalCentavos: { readonly column: 'subtotalCentavos' };
               };
             };
@@ -2376,6 +2610,93 @@ type ContractBase = Omit<
               };
             };
           };
+          readonly SessaoAcesso: {
+            readonly fields: {
+              readonly credencialHash: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly criadoEm: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly typeParams: { readonly precision: 3 };
+                };
+              };
+              readonly expiraEm: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly typeParams: { readonly precision: 3 };
+                };
+              };
+              readonly tokenHash: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly usuarioId: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+            };
+            readonly relations: {
+              readonly usuario: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'Usuario';
+                };
+                readonly cardinality: 'N:1';
+                readonly nullable: false;
+                readonly on: {
+                  readonly localFields: readonly ['usuarioId'];
+                  readonly targetFields: readonly ['id'];
+                };
+              };
+            };
+            readonly storage: {
+              readonly table: 'SessaoAcesso';
+              readonly namespaceId: 'public';
+              readonly fields: {
+                readonly credencialHash: { readonly column: 'credencialHash' };
+                readonly criadoEm: { readonly column: 'criadoEm' };
+                readonly expiraEm: { readonly column: 'expiraEm' };
+                readonly tokenHash: { readonly column: 'tokenHash' };
+                readonly usuarioId: { readonly column: 'usuarioId' };
+              };
+            };
+          };
+          readonly TentativaAcesso: {
+            readonly fields: {
+              readonly chave: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly inicioJanela: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly typeParams: { readonly precision: 3 };
+                };
+              };
+              readonly quantidade: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+            };
+            readonly relations: Record<string, never>;
+            readonly storage: {
+              readonly table: 'TentativaAcesso';
+              readonly namespaceId: 'public';
+              readonly fields: {
+                readonly chave: { readonly column: 'chave' };
+                readonly inicioJanela: { readonly column: 'inicioJanela' };
+                readonly quantidade: { readonly column: 'quantidade' };
+              };
+            };
+          };
           readonly TurnoCaixa: {
             readonly fields: {
               readonly abertoEm: {
@@ -2556,6 +2877,17 @@ type ContractBase = Omit<
                 readonly to: {
                   readonly namespace: 'public' & NamespaceId;
                   readonly model: 'LogAuditoria';
+                };
+                readonly cardinality: '1:N';
+                readonly on: {
+                  readonly localFields: readonly ['id'];
+                  readonly targetFields: readonly ['usuarioId'];
+                };
+              };
+              readonly sessoes: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'SessaoAcesso';
                 };
                 readonly cardinality: '1:N';
                 readonly on: {

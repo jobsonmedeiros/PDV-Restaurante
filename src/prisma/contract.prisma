@@ -63,6 +63,7 @@ model Usuario {
   itensEntregues     ItemComanda[]  @relation("EntreguePorItem")
   itensCancelados    ItemComanda[]  @relation("CanceladoPorItem")
   logsAuditoria      LogAuditoria[]
+  sessoes            SessaoAcesso[]
 }
 model CategoriaProduto {
   id       Int       @id @default(autoincrement())
@@ -130,6 +131,10 @@ model Comanda {
   valorTotalCentavos Int           @default(0)
   abertaEm           DateTime      @default(now())
   fechadaEm          DateTime?
+  versao             Int           @default(0)
+  chaveOperacao      String?       @unique
+  resumoOperacao     String?
+  trocoCentavos      Int           @default(0)
   itens              ItemComanda[]
   pagamentos         Pagamento[]
 }
@@ -148,8 +153,11 @@ model ItemComanda {
   entregue              Boolean   @default(false)
   cancelado             Boolean   @default(false)
   autorId               Int
+  autorNome             String    @default("")
   autor                 Usuario   @relation("AutorItem", fields: [autorId], references: [id])
   entreguePorId         Int?
+  quantidadeEntregue    Int       @default(0)
+  entregueEm            DateTime?
   entreguePor           Usuario?  @relation("EntreguePorItem", fields: [entreguePorId], references: [id])
   canceladoPorId        Int?
   canceladoPor          Usuario?  @relation("CanceladoPorItem", fields: [canceladoPorId], references: [id])
@@ -185,4 +193,20 @@ model LogAuditoria {
   acao      String
   detalhes  String
   criadoEm  DateTime @default(now())
+}
+
+model SessaoAcesso {
+  tokenHash       String   @id
+  usuarioId       Int
+  usuario         Usuario  @relation(fields: [usuarioId], references: [id])
+  credencialHash  String
+  expiraEm        DateTime
+  criadoEm        DateTime @default(now())
+  @@index([expiraEm])
+}
+
+model TentativaAcesso {
+  chave          String   @id
+  quantidade     Int      @default(0)
+  inicioJanela   DateTime @default(now())
 }

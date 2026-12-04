@@ -85,9 +85,11 @@ export class CalculadoraFinanceira {
   }
 
   public static converterTextoParaCentavos(valorTexto: string): number {
-    const normalizado = valorTexto.replace(/[^\d.,]/g, "").replace(",", ".");
-    const valorNumerico = parseFloat(normalizado);
-    if (isNaN(valorNumerico) || valorNumerico < 0) return 0;
-    return Math.round(valorNumerico * 100);
+    const texto = valorTexto.trim().replace(/^R\$\s*/, "");
+    if (!/^(?:\d{1,3}(?:\.\d{3})+|\d+)(?:,\d{1,2})?$/.test(texto) && !/^\d+(?:\.\d{1,2})?$/.test(texto)) return 0;
+    const normalizado = texto.includes(",") ? texto.replaceAll(".", "").replace(",", ".") : texto;
+    const valorNumerico = Number(normalizado);
+    const centavos = Math.round(valorNumerico * 100);
+    return Number.isSafeInteger(centavos) && centavos <= 2147483647 ? centavos : 0;
   }
 }
