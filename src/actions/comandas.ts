@@ -63,7 +63,7 @@ export async function abrirComandaAction(dados: { numeroMesa: number | null; nom
       if (configuracao!.modoOperacao !== "PEDIDOS_SALAO") throw new ErroRegra("O restaurante está no modo Comanda de Papel. Registre a venda no PDV.");
       const turno = await obterTurnoAberto(transacao);
       const mesaId = await validarMesa(transacao, dados.numeroMesa);
-      const comanda = await transacao.orm.public.Comanda.create({ codigoDiario: await gerarCodigoDiario(transacao),
+      const comanda = await transacao.orm.public.Comanda.create({ codigoDiario: await gerarCodigoDiario(transacao, "S"),
         mesaId, turnoId: turno.id, criadoPorId: operador.id, nomeResponsavel: nome, status: "ABERTA", valorTotalCentavos: 0 });
       await registrarEventoComanda(transacao, operador.id, "ABERTURA_COMANDA", { comandaId: comanda.id, codigo: comanda.codigoDiario, mesa: dados.numeroMesa, responsavel: nome });
       return { sucesso: true as const, comandaId: comanda.id, codigoDiario: comanda.codigoDiario };

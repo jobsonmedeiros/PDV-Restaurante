@@ -17,7 +17,8 @@ export function ReciboTermico({ recibo, larguraMm }: ReciboTermicoProps) {
       }`}
     >
       <div className="text-center border-b border-dashed border-black pb-2 mb-2">
-        <p className="font-bold text-sm">RESTAURANTE BESSA</p>
+        <p className="font-bold text-sm">RESTAURANTE DO CHEF</p>
+        <p className="text-[10px]">- COMIDA REGIONAL</p>
         <p className="text-[10px]">COMPROVANTE INTERNO</p>
         <p className="text-[10px]">*** SEM VALOR FISCAL ***</p>
       </div>

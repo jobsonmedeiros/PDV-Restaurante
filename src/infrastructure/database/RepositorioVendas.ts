@@ -57,7 +57,7 @@ export class RepositorioVendas implements RepositorioVendasPort {
       const conferencia = conferirPagamento(total, dados.pagamentosEletronicos, dados.movimentacoesNotas);
       if (!comanda) {
         const mesaId = await validarMesa(transacao, dados.numeroMesa);
-        comanda = await transacao.orm.public.Comanda.create({ codigoDiario: await gerarCodigoDiario(transacao),
+        comanda = await transacao.orm.public.Comanda.create({ codigoDiario: await gerarCodigoDiario(transacao, dados.vendaBalcao ? "A" : "S"),
           numeroComandaPapel: dados.vendaBalcao ? null : dados.numeroComandaPapel!.trim(), mesaId, turnoId: turno.id, criadoPorId: operador.id,
           nomeResponsavel: dados.vendaBalcao ? "Venda de balcão" : mesaId ? "Mesa " + dados.numeroMesa : "Comanda #" + dados.numeroComandaPapel!.trim(),
           status: "ABERTA", valorTotalCentavos: total });

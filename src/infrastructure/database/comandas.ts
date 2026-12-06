@@ -3,9 +3,10 @@ import { ErroRegra } from "@/domain/services/ErroRegra";
 import { validarInteiro } from "@/domain/services/Validacao";
 
 /** Chamado somente dentro da transação que bloqueou ConfiguracaoRestaurante. */
-export async function gerarCodigoDiario(transacao: Transacao) {
+export async function gerarCodigoDiario(transacao: Transacao, tipo: "A" | "S") {
   const data = new Date();
   const prefixo =
+    tipo +
     String(data.getFullYear()).slice(-2) +
     String(data.getMonth() + 1).padStart(2, "0") +
     String(data.getDate()).padStart(2, "0");

@@ -1,6 +1,6 @@
 {
   "projeto": "PDV Restaurante Bessa",
-  "versao": "2.3-seguranca",
+  "versao": "2.4-codigos-venda",
   "ambiente": {
     "sistema_operacional": "Servidor Local Windows 10/11 + Dispositivos na Rede Wi-Fi Local",
     "tecnologias": [
@@ -24,7 +24,7 @@
   ],
   "regras_de_negocio": {
     "RN01": "Apenas perfis CAIXA e GERENTE podem operar o caixa (PDV). Toda comanda exige identificação válida no fechamento (Nº da Comanda de Papel no modo papel, ou Mesa/Cliente no modo salão). Pagamentos mistos são permitidos com confirmação manual do caixa.",
-    "RN02": "Gerar código sequencial diário atômico no formato AAMMDD-NNNN usando o horário local do Windows, reiniciando a contagem a cada dia.",
+    "RN02": "Gerar códigos diários atômicos: A+AAMMDD-NNNN para venda avulsa e S+AAMMDD-NNNN para venda de Comanda de Papel ou pedido previamente aberto no salão. Sequências A e S independentes, de 0001 a 9999; Balcão e Comanda de Papel só persistem o código na venda finalizada.",
     "RN03": "Self-service sem balança: o almoço inclui até 2 porções de carne. Cada porção de carne extra equivale sempre a 2 pedaços adicionais.",
     "RN04": "Catálogo dinâmico: permitir criar categorias (ex: Refeições, Carnes Extras, Bebidas, Sobremesas, Bomboniere) e cadastrar novos produtos com preço individualizado em centavos.",
     "RN05": "Dinheiro esperado = fundo inicial + vendas líquidas em dinheiro + reforços - sangrias - devoluções em dinheiro. Na conferência de cédulas (Recebi/Devolvi), exibir Recebido, Devolvido e Líquido separadamente e bloquear devolução maior que o valor recebido.",
@@ -203,10 +203,14 @@
             "src/presentation/components/PagamentosEletronicos.tsx",
             "src/application/use-cases/RegistrarVendaUseCase.ts",
             "src/infrastructure/database/RepositorioVendas.ts",
+            "src/infrastructure/database/RepositorioVendas.test.ts",
+            "src/infrastructure/database/comandas.ts",
+            "src/actions/comandas.ts",
+            "src/presentation/components/ReciboTermico.tsx",
             "src/domain/services/ConferenciaPagamento.ts"
           ],
-          "instrucoes": "Reorganizar o PDV em catálogo, conferência e recebimento independentes, ampliar fontes, preservar quantidades agrupadas, padronizar verde/creme/terracota e manter históricos paginados. Concluir venda de balcão sem comanda física, com código automático. Validar a sequência de dinheiro e a correção de movimentos. Corrigir operações em lote de sessões e mesas.",
-          "validacao": "Implementação e revisão estática concluídas. Casos de regressão acrescentados. Testes, lint, tipos e build desta revisão não executados conforme restrição atual do AGENTS.md. Inspeção visual pendente: integração do navegador indisponível."
+          "instrucoes": "Reorganizar o PDV em catálogo, conferência e recebimento independentes, ampliar fontes, preservar quantidades agrupadas, padronizar verde/creme/terracota e manter históricos paginados. Concluir venda de balcão sem comanda física. Usar código A+AAMMDD-NNNN para balcão e S+AAMMDD-NNNN para Comanda de Papel e pedidos previamente abertos no salão, com sequências diárias independentes de 0001 a 9999; Balcão e Comanda de Papel só gravam o código na venda finalizada. No comprovante interno, exibir Restaurante do Chef - Comida Regional. Validar a sequência de dinheiro e a correção de movimentos. Corrigir operações em lote de sessões e mesas.",
+          "validacao": "Implementação e revisão estática concluídas. Casos de regressão para prefixos e sequências acrescentados. Testes, lint, tipos e build não executados conforme restrição atual do AGENTS.md. Homologação física do recibo permanece pendente."
         }
       ]
     },
@@ -313,8 +317,9 @@
     "TA02": "Lançar Almoço e Carne Extra (2 pedaços); criar categoria 'Bomboniere' e cadastrar um bombom na hora; alterar preço no cadastro e verificar que lançamentos anteriores preservam o valor original.",
     "TA03": "Alternar entre Modo Comanda de Papel e Modo Pedidos do Salão exigindo PIN de Gerente; tentar fechar comanda de papel sem informar o número e confirmar o bloqueio; tentar selecionar mesa fora do intervalo configurado (1..N) e confirmar bloqueio.",
     "TA04": "Conta de R$ 70,00 paga com R$ 25,00 Pix + dinheiro com sequência (+60 Recebi, -15 Devolvi, +10 Recebi): conferir Recebido R$ 70,00, Devolvido R$ 15,00, Líquido R$ 55,00 e troco exato de R$ 10,00; bloquear fechamento se Devolvido superar Recebido.",
-    "TA05": "Selecionar Venda de balcão, adicionar quentinha sem número de comanda nem mesa, confirmar pagamento e fechar; conferir identificação automática e código diário único no recibo e nos relatórios. Em Comanda de papel, continuar bloqueando número vazio.",
-    "TA06": "Reiniciar o PC Windows com turno e comanda abertos: conferir recuperação automática, acesso sem internet pelo Wi-Fi local e restauração de backup."
+    "TA05": "Selecionar Venda de balcão, adicionar quentinha sem número de comanda nem mesa, confirmar pagamento e fechar; conferir código A+AAMMDD-NNNN no recibo e nos relatórios. Em Comanda de papel, continuar bloqueando número vazio e gravar código S+AAMMDD-NNNN somente após fechar a venda.",
+    "TA06": "Reiniciar o PC Windows com turno e comanda abertos: conferir recuperação automática, acesso sem internet pelo Wi-Fi local e restauração de backup.",
+    "TA07": "Abrir pedido no salão e conferir código S+AAMMDD-NNNN; concluir vendas A e S e verificar que cada sequência diária é independente e crescente. Abandonar fechamento de balcão ou Comanda de Papel e verificar que nenhuma venda/código foi gravado. Conferir no comprovante Restaurante do Chef - Comida Regional."
   },
   "observacoes_operacionais": [
     "Pagamentos são apenas registrados e confirmados manualmente pelo caixa. Nenhuma cobrança ou devolução é executada em banco, Pix ou maquininha pelo sistema.",

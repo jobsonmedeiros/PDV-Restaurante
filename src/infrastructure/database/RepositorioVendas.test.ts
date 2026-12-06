@@ -33,15 +33,20 @@ test("PostgreSQL: preço oficial, repetição segura, histórico, pendências e 
       const primeira = await caso.executar(dados);
       const repetida = await caso.executar(dados);
       assert.equal(primeira.comandaId, repetida.comandaId);
+      assert.match(primeira.codigoDiario, /^S\d{6}-\d{4}$/);
       assert.equal((await transacao.orm.public.Pagamento.where({ comandaId: primeira.comandaId }).all()).length, 1);
       await assert.rejects(() => caso.executar({ ...dados, numeroComandaPapel: "OUTRA" }), /já foi utilizada/);
       const segunda = await caso.executar({ ...dados, chaveOperacao: randomUUID() });
       assert.notEqual(segunda.codigoDiario, primeira.codigoDiario);
+      assert.equal(Number(segunda.codigoDiario.slice(-4)), Number(primeira.codigoDiario.slice(-4)) + 1);
       const dadosBalcao: DadosVenda = { ...dados, chaveOperacao: randomUUID(), vendaBalcao: true, numeroComandaPapel: undefined, numeroMesa: null };
       const balcao = await caso.executar(dadosBalcao);
       const balcaoRepetido = await caso.executar(dadosBalcao);
       assert.equal(balcao.comandaId, balcaoRepetido.comandaId);
       assert.notEqual(balcao.codigoDiario, primeira.codigoDiario);
+      assert.match(balcao.codigoDiario, /^A\d{6}-\d{4}$/);
+      const balcaoSeguinte = await caso.executar({ ...dadosBalcao, chaveOperacao: randomUUID() });
+      assert.equal(Number(balcaoSeguinte.codigoDiario.slice(-4)), Number(balcao.codigoDiario.slice(-4)) + 1);
       const registroBalcao = await transacao.orm.public.Comanda.where({ id: balcao.comandaId }).first();
       assert.equal(registroBalcao?.numeroComandaPapel, null);
       assert.equal(registroBalcao?.mesaId, null);
@@ -52,7 +57,7 @@ test("PostgreSQL: preço oficial, repetição segura, histórico, pendências e 
       assert.throws(() => caso.executar({ ...dadosBalcao, modoOperacao: "PEDIDOS_SALAO" }), /avulsa/);
       await transacao.orm.public.Produto.where({ id: produto.id }).update({ precoCentavos: 3000 });
       assert.equal((await transacao.orm.public.ItemComanda.where({ comandaId: primeira.comandaId }).first())?.precoUnitarioCentavos, 2300);
-      const salao = await transacao.orm.public.Comanda.create({ codigoDiario: await gerarCodigoDiario(transacao), turnoId: turno.id,
+      const salao = await transacao.orm.public.Comanda.create({ codigoDiario: await gerarCodigoDiario(transacao, "S"), turnoId: turno.id,
         criadoPorId: usuario.id, nomeResponsavel: "Responsável teste", status: "ABERTA", valorTotalCentavos: 2300 });
       const item = await transacao.orm.public.ItemComanda.create({ comandaId: salao.id, produtoId: produto.id, nomeHistorico: "Preço histórico", quantidade: 1,
         precoUnitarioCentavos: 2300, subtotalCentavos: 2300, autorId: usuario.id, autorNome: usuario.nome });
@@ -63,6 +68,7 @@ test("PostgreSQL: preço oficial, repetição segura, histórico, pendências e 
       await assert.rejects(() => caso.executar({ ...vendaSalao, versaoComanda: 7 }), /comanda mudou/);
       const final = await caso.executar(vendaSalao);
       assert.equal(final.comandaId, salao.id);
+      assert.match(final.codigoDiario, /^S\d{6}-\d{4}$/);
       await assert.rejects(() => caso.executar({ ...vendaSalao, chaveOperacao: randomUUID() }), /encerrada/);
       // Falha depois de inserir a comanda precisa reverter todos os registros da operação.
       await transacao.orm.public.ConfiguracaoRestaurante.where({ id: 1 }).update({ modoOperacao: "COMANDA_PAPEL" });
