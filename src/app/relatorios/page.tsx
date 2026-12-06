@@ -31,8 +31,11 @@ export default function PaginaRelatorios() {
   );
 
   useEffect(() => {
-    carregarRelatorio();
-  }, [carregarRelatorio]);
+    obterRelatorioGerencialAction().then(resultado => {
+      if (!resultado.sucesso || !resultado.dados) { setErro(resultado.erro ?? "Sem acesso."); return; }
+      setDados(resultado.dados); setDataInicio(resultado.dados.dataInicio); setDataFim(resultado.dados.dataFim);
+    }).catch(() => setErro("Servidor indisponível. Tente novamente."));
+  }, []);
 
   if (erro) {
     return (
@@ -138,6 +141,11 @@ export default function PaginaRelatorios() {
         </div>
       </div>
 
+      <section className="bg-white p-4 rounded-xl space-y-2"><h2 className="font-bold">Devoluções confirmadas no período ({dados.quantidadeDevolucoes})</h2>
+        <p>Vendas brutas: {CalculadoraFinanceira.formatarMoedaBRL(dados.faturamentoBrutoCentavos)} · Devoluções: {CalculadoraFinanceira.formatarMoedaBRL(dados.totalDevolucoesCentavos)}</p>
+        {dados.devolucoes.map((devolucao, indice) => <p key={indice}>{devolucao.codigo} · {devolucao.data} · {CalculadoraFinanceira.formatarMoedaBRL(devolucao.valorCentavos)} · {devolucao.motivo}</p>)}
+        <p>Pagamentos e faturamento são líquidos das devoluções realizadas no período. Estornos em outro dia aparecem no dia da devolução.</p>
+      </section>
       {/* Ranking de Produtos e Últimas Vendas */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         <div className="bg-white rounded-xl shadow p-4 space-y-2">
@@ -150,7 +158,7 @@ export default function PaginaRelatorios() {
                 <div key={prod.nome} className="py-2 flex justify-between items-center">
                   <span>
                     <strong className="text-slate-500 mr-1.5">#{idx + 1}</strong>
-                    <strong>{prod.nome}</strong> ({prod.quantidadeTotal}x)
+                    <strong className="text-emerald-800">{prod.quantidadeTotal} ×</strong> <strong>{prod.nome}</strong>
                   </span>
                   <strong className="text-emerald-800">
                     {CalculadoraFinanceira.formatarMoedaBRL(prod.valorTotalCentavos)}

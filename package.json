@@ -6,9 +6,18 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint",
+    "lint": "eslint src scripts next.config.ts prisma.config.ts",
     "postinstall": "prisma skills sync || exit 0",
-    "contract:emit": "prisma contract emit"
+    "contract:emit": "prisma contract emit",
+    "test": "node --import ./scripts/registrar-typescript.mjs --test src/domain/services/*.test.ts",
+    "test:integracao": "node --import ./scripts/registrar-typescript.mjs --test src/infrastructure/database/*.test.ts",
+    "typecheck": "tsc --noEmit --incremental false",
+    "prebuild": "prisma contract emit",
+    "backup": "node scripts/backup-diario.mjs",
+    "configurar": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/configurar-operadores.ps1",
+    "test:http": "node --import ./scripts/registrar-typescript.mjs scripts/testar-http.ts",
+    "banco:simular-limpeza": "node scripts/limpar-dados-teste.mjs --simular",
+    "test:limpeza": "node --test scripts/lib/limpeza-dados-teste.test.mjs"
   },
   "dependencies": {
     "@prisma/client": "^7.10.1",

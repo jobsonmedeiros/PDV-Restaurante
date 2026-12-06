@@ -1,0 +1,7 @@
+/** Também funciona em dispositivos da rede local sem HTTPS. */
+export function criarChaveOperacao(): string {
+  const bytes = crypto.getRandomValues(new Uint8Array(16));
+  bytes[6] = (bytes[6] & 15) | 64; bytes[8] = (bytes[8] & 63) | 128;
+  const hexadecimal = Array.from(bytes, byte => byte.toString(16).padStart(2, "0")).join("");
+  return hexadecimal.slice(0,8) + "-" + hexadecimal.slice(8,12) + "-" + hexadecimal.slice(12,16) + "-" + hexadecimal.slice(16,20) + "-" + hexadecimal.slice(20);
+}

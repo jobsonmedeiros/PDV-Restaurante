@@ -7,6 +7,10 @@ export interface RelatorioGerencialDados {
   dataInicio: string;
   dataFim: string;
   faturamentoTotalCentavos: number;
+  faturamentoBrutoCentavos: number;
+  totalDevolucoesCentavos: number;
+  quantidadeDevolucoes: number;
+  devolucoes: Array<{ codigo: string; motivo: string; valorCentavos: number; data: string }>;
   quantidadeVendas: number;
   ticketMedioCentavos: number;
   totaisPorForma: {
@@ -44,17 +48,20 @@ export async function obterRelatorioGerencialAction(
   const inicioStr = dataInicioISO || dataPadrao;
   const fimStr = dataFimISO || dataPadrao;
 
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(inicioStr) || !/^\d{4}-\d{2}-\d{2}$/.test(fimStr) || inicioStr > fimStr) return { sucesso: false, erro: "Informe um período válido." };
   const inicioData = new Date(`${inicioStr}T00:00:00`);
   const fimData = new Date(`${fimStr}T23:59:59.999`);
 
-  const comandasFechadas = await db.orm.public.Comanda.where({ status: "FECHADA" }).all();
+  if (!Number.isFinite(inicioData.getTime()) || !Number.isFinite(fimData.getTime()) || inicioData.getFullYear() !== Number(inicioStr.slice(0,4)) || inicioData.getMonth()+1 !== Number(inicioStr.slice(5,7)) || inicioData.getDate() !== Number(inicioStr.slice(8,10)) || fimData.getFullYear() !== Number(fimStr.slice(0,4)) || fimData.getMonth()+1 !== Number(fimStr.slice(5,7)) || fimData.getDate() !== Number(fimStr.slice(8,10))) return { sucesso: false, erro: "Data inválida." };
+  const comandasFechadas = await db.orm.public.Comanda.where(c => c.status.in(["FECHADA", "CANCELADA"]))
+    .where(c => c.fechadaEm.gte(inicioData)).where(c => c.fechadaEm.lte(fimData)).all();
   const comandasPeriodo = comandasFechadas.filter((c) => {
     const dt = c.fechadaEm || c.abertaEm;
     return dt >= inicioData && dt <= fimData;
   });
 
   const idsComandas = new Set(comandasPeriodo.map((c) => c.id));
-  const todosPagamentos = await db.orm.public.Pagamento.all();
+  const todosPagamentos = idsComandas.size ? await db.orm.public.Pagamento.where(p => p.comandaId.in([...idsComandas])).all() : [];
   const pagamentosPeriodo = todosPagamentos.filter((p) => idsComandas.has(p.comandaId));
 
   const totaisPorForma = {
@@ -69,15 +76,34 @@ export async function obterRelatorioGerencialAction(
       totaisPorForma[pg.forma as keyof typeof totaisPorForma] += pg.valorCentavos;
     }
   }
-  const faturamentoTotalCentavos = comandasPeriodo.reduce(
+  const faturamentoBrutoCentavos = comandasPeriodo.reduce(
     (acc, c) => acc + c.valorTotalCentavos,
     0
   );
+  const logsDevolucao = await db.orm.public.LogAuditoria.where({ acao: "DEVOLUCAO_VENDA" })
+    .where(log => log.criadoEm.gte(inicioData)).where(log => log.criadoEm.lte(fimData)).orderBy(log => log.id.desc()).all();
+  const devolucoes: RelatorioGerencialDados["devolucoes"] = [];
+  for (const log of logsDevolucao) {
+    let dados: { comandaId?: number; codigo?: string; motivo?: string; totalCentavos?: number; pagamentos?: Array<{ forma: keyof typeof totaisPorForma; valorCentavos: number }> };
+    try { dados = JSON.parse(log.detalhes); }
+    catch {
+      const codigo = log.detalhes.match(/\d{6}-\d{4}/)?.[0];
+      const comanda = codigo ? await db.orm.public.Comanda.where({ codigoDiario: codigo }).first() : null;
+      if (!comanda) continue;
+      dados = { comandaId: comanda.id, codigo: comanda.codigoDiario, totalCentavos: comanda.valorTotalCentavos, motivo: log.detalhes };
+    }
+    if (!dados.comandaId) continue;
+    const pagamentos = dados.pagamentos ?? await db.orm.public.Pagamento.where({ comandaId: dados.comandaId }).all();
+    for (const pagamento of pagamentos) if (pagamento.forma in totaisPorForma) totaisPorForma[pagamento.forma as keyof typeof totaisPorForma] -= pagamento.valorCentavos;
+    devolucoes.push({ codigo: dados.codigo ?? String(dados.comandaId), motivo: dados.motivo ?? "Estorno", valorCentavos: dados.totalCentavos ?? 0, data: log.criadoEm.toLocaleString("pt-BR") });
+  }
+  const totalDevolucoesCentavos = devolucoes.reduce((soma, devolucao) => soma + devolucao.valorCentavos, 0);
+  const faturamentoTotalCentavos = faturamentoBrutoCentavos - totalDevolucoesCentavos;
   const quantidadeVendas = comandasPeriodo.length;
   const ticketMedioCentavos =
     quantidadeVendas > 0 ? Math.round(faturamentoTotalCentavos / quantidadeVendas) : 0;
 
-  const todosItens = await db.orm.public.ItemComanda.all();
+  const todosItens = idsComandas.size ? await db.orm.public.ItemComanda.where(i => i.comandaId.in([...idsComandas])).all() : [];
   const itensPeriodo = todosItens.filter(
     (i) => idsComandas.has(i.comandaId) && !i.cancelado
   );
@@ -99,7 +125,9 @@ export async function obterRelatorioGerencialAction(
       quantidadeTotal: info.quantidadeTotal,
       valorTotalCentavos: info.valorTotalCentavos,
     }))
-    .sort((a, b) => b.valorTotalCentavos - a.valorTotalCentavos);
+    .sort((a, b) => b.quantidadeTotal - a.quantidadeTotal
+      || b.valorTotalCentavos - a.valorTotalCentavos
+      || a.nome.localeCompare(b.nome, "pt-BR"));
 
   const ultimasVendas = comandasPeriodo
     .sort((a, b) => b.id - a.id)
@@ -125,6 +153,7 @@ export async function obterRelatorioGerencialAction(
       dataInicio: inicioStr,
       dataFim: fimStr,
       faturamentoTotalCentavos,
+      faturamentoBrutoCentavos, totalDevolucoesCentavos, quantidadeDevolucoes: devolucoes.length, devolucoes,
       quantidadeVendas,
       ticketMedioCentavos,
       totaisPorForma,

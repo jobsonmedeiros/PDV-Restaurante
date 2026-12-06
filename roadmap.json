@@ -1,6 +1,6 @@
 {
   "projeto": "PDV Restaurante Bessa",
-  "versao": "2.2-ptbr",
+  "versao": "2.3-seguranca",
   "ambiente": {
     "sistema_operacional": "Servidor Local Windows 10/11 + Dispositivos na Rede Wi-Fi Local",
     "tecnologias": [
@@ -14,7 +14,7 @@
   },
   "regras_de_execucao_ia": [
     "Ler obrigatoriamente AGENTS.md e docs/requisitos.md antes de executar qualquer tarefa.",
-    "Executar estritamente UMA tarefa por vez (apenas o ID solicitado) para economizar contexto e tokens.",
+    "Executar uma correção por vez; em revisão abrangente expressamente solicitada, concluir o conjunto autorizado e registrar a verificação.",
     "Respeitar a Clean Architecture em 4 camadas (src/domain, src/application, src/infrastructure, src/presentation e src/app).",
     "Nomear TODOS os modelos, colunas, variáveis e funções criadas em português.",
     "Armazenar TODOS os valores monetários como números inteiros em centavos (Int no PostgreSQL).",
@@ -67,14 +67,19 @@
         {
           "id": "1.1",
           "status": "concluido",
-          "arquivos": ["src/prisma/contract.prisma"],
+          "arquivos": [
+            "src/prisma/contract.prisma"
+          ],
           "instrucoes": "Reescrever o contract.prisma com modelos e colunas em português e valores financeiros em Int (centavos): ConfiguracaoRestaurante, Usuario, CategoriaProduto, Mesa, TurnoCaixa, MovimentacaoCaixa, Produto, Comanda, ItemComanda, Pagamento, EventoCedula e LogAuditoria. Rodar 'npx prisma contract emit' e 'npx prisma db update'."
         },
         {
           "id": "1.2",
           "status": "concluido",
-          "arquivos": ["src/lib/prisma.ts", "src/app/api/seed/route.ts"],
-          "instrucoes": "Criar cliente Prisma 8 em src/lib/prisma.ts e rota de seed idempotente com bcryptjs para PINs padrão, ConfiguracaoRestaurante (15 mesas, COMANDA_PAPEL), categorias e produtos iniciais."
+          "arquivos": [
+            "src/prisma/db.ts",
+            "scripts/configurar-operadores.ts"
+          ],
+          "instrucoes": "Cliente Prisma 8 e configuração local idempotente com PIN escolhido pelo responsável; endpoint HTTP de seed desativado. PINs existentes preservados."
         }
       ]
     },
@@ -85,13 +90,19 @@
         {
           "id": "2.1",
           "status": "concluido",
-          "arquivos": ["src/app/login/page.tsx", "src/actions/autenticacao.ts"],
+          "arquivos": [
+            "src/app/login/page.tsx",
+            "src/actions/autenticacao.ts"
+          ],
           "instrucoes": "Criar tela de login com cartões de operador e teclado numérico para PIN, validação com bcrypt no servidor, restrição CAIXA/GERENTE no caixa e implementação Prisma de ValidadorGerentePort."
         },
         {
           "id": "2.2",
           "status": "concluido",
-          "arquivos": ["src/app/caixa/page.tsx", "src/actions/turno.ts"],
+          "arquivos": [
+            "src/app/caixa/page.tsx",
+            "src/actions/turno.ts"
+          ],
           "instrucoes": "Criar página de turno: abrir caixa com saldoInicialCentavos e disponibilidade diária dos produtos; registrar Reforços e Sangrias com motivo; bloquear e fechar turno conferindo valores."
         }
       ]
@@ -105,7 +116,7 @@
           "status": "concluido",
           "arquivos": [
             "src/app/painel/page.tsx",
-            "src/presentation/components/PainelComandas.tsx",
+            "src/presentation/components/ResumoItensComanda.tsx",
             "src/presentation/components/FeedNotificacoes.tsx"
           ],
           "instrucoes": "Criar painel compartilhado ao vivo (polling a cada 3 segundos) visível para Caixa, Cozinha e Garçons exibindo comandas abertas, observações de sucos e cancelamentos."
@@ -114,11 +125,23 @@
           "id": "3.2",
           "status": "concluido",
           "arquivos": [
-            "src/app/comandas/nova/page.tsx",
-            "src/app/comandas/[id]/page.tsx",
-            "src/actions/comandas.ts"
+            "src/app/painel/page.tsx",
+            "src/actions/comandas.ts",
+            "src/infrastructure/database/comandas.ts"
           ],
           "instrucoes": "Implementar gerador atômico de codigoDiario AAMMDD-NNNN; abertura de comanda validando mesas (1..N); lançamento ocultando indisponíveis; entrega parcial/total."
+        },
+        {
+          "id": "3.3",
+          "status": "concluido",
+          "arquivos": [
+            "src/actions/comandas.ts",
+            "src/app/painel/page.tsx",
+            "docs/requisitos.md",
+            "docs/operacao-segura.md"
+          ],
+          "instrucoes": "Corrigir cancelamento de pendências de turnos anteriores: aceitar PIN de gerente em comandas ainda abertas e sem pagamentos, preservar turno original e autorização na auditoria, permitir encerrar comanda sem consumo e atualizar o painel após erros ou sucesso. Manter vendas pagas no fluxo de devolução.",
+          "validacao": "Teste HTTP real aprovado: PIN autoriza cancelamento de turno anterior, preserva auditoria e bloqueia venda paga; encerramento sem consumo aprovado."
         }
       ]
     },
@@ -147,6 +170,43 @@
             "src/actions/devolucoes.ts"
           ],
           "instrucoes": "Criar layout de recibo interno para impressora térmica 58mm/80mm (@media print) com disparo de window.print(), mostrando a sequência de movimentação de notas (Recebi/Devolvi) e cancelamento/devolução protegido por PIN de Gerente."
+        },
+        {
+          "id": "4.3",
+          "status": "concluido",
+          "arquivos": [
+            "src/app/globals.css",
+            "src/app/pdv/page.tsx",
+            "src/presentation/components/CatalogoPdv.tsx",
+            "src/presentation/components/FechamentoPdv.tsx",
+            "src/presentation/components/PaginacaoCompacta.tsx",
+            "src/presentation/hooks/usePaginacaoPorEspaco.ts",
+            "src/presentation/hooks/usePdvController.ts",
+            "src/domain/entities/Comanda.ts",
+            "src/domain/services/SugestoesTroco.ts",
+            "docs/operacao-segura.md",
+            "docs/requisitos.md"
+          ],
+          "instrucoes": "Priorizar o caixa com 60% da largura no computador, cards e preços compactos e paginação dimensionada pelo espaço para produtos e itens da comanda. Restaurar incremento e exibir produtos iguais agrupados por autoria e preço histórico, como 3 × Almoço, preservando IDs e autorização de remoção. Separar dinheiro de Pix/cartões, sugerir troco sem registro automático e documentar notas e moedas.",
+          "validacao": "Revisão estática. Testes e homologação visual não executados; comandos automáticos proibidos pelo AGENTS.md."
+        },
+        {
+          "id": "4.4",
+          "status": "concluido",
+          "arquivos": [
+            "src/app/globals.css",
+            "src/app/pdv/page.tsx",
+            "src/presentation/components/ItensContaPdv.tsx",
+            "src/presentation/components/HistoricoDinheiro.tsx",
+            "src/presentation/components/FechamentoPdv.tsx",
+            "src/presentation/components/ConferenciaCedulas.tsx",
+            "src/presentation/components/PagamentosEletronicos.tsx",
+            "src/application/use-cases/RegistrarVendaUseCase.ts",
+            "src/infrastructure/database/RepositorioVendas.ts",
+            "src/domain/services/ConferenciaPagamento.ts"
+          ],
+          "instrucoes": "Reorganizar o PDV em catálogo, conferência e recebimento independentes, ampliar fontes, preservar quantidades agrupadas, padronizar verde/creme/terracota e manter históricos paginados. Concluir venda de balcão sem comanda física, com código automático. Validar a sequência de dinheiro e a correção de movimentos. Corrigir operações em lote de sessões e mesas.",
+          "validacao": "Implementação e revisão estática concluídas. Casos de regressão acrescentados. Testes, lint, tipos e build desta revisão não executados conforme restrição atual do AGENTS.md. Inspeção visual pendente: integração do navegador indisponível."
         }
       ]
     },
@@ -157,13 +217,18 @@
         {
           "id": "5.1",
           "status": "concluido",
-          "arquivos": ["src/app/produtos/page.tsx", "src/actions/produtos.ts"],
+          "arquivos": [
+            "src/app/produtos/page.tsx",
+            "src/actions/produtos.ts"
+          ],
           "instrucoes": "Criar tela de cadastro e edição (CRUD) de Categorias dinâmicas e Produtos (nome, categoriaId, codigoRapido, precoCentavos, disponivel, ativo) e configuração de Mesas."
         },
         {
           "id": "5.2",
-          "status": "pendente",
-          "arquivos": ["src/app/relatorios/page.tsx"],
+          "status": "concluido",
+          "arquivos": [
+            "src/app/relatorios/page.tsx"
+          ],
           "instrucoes": "Criar relatório diário e por período exibindo faturamento total, quantidade de pedidos, ticket médio, totais por forma de pagamento e ranking de produtos."
         }
       ]
@@ -174,9 +239,71 @@
       "tarefas": [
         {
           "id": "6.1",
-          "status": "pendente",
-          "arquivos": ["scripts/iniciar-pdv.bat", "scripts/backup-diario.bat"],
-          "instrucoes": "Criar script .bat de inicialização no Windows que aguarda localhost:3000 responder antes de abrir o navegador, e script .bat de backup diário via pg_dump."
+          "status": "concluido",
+          "arquivos": [
+            "scripts/iniciar-pdv.bat",
+            "scripts/iniciar-pdv.ps1",
+            "scripts/backup-diario.bat",
+            "scripts/backup-diario.mjs",
+            "scripts/agendar-backup.bat",
+            "scripts/agendar-backup.ps1"
+          ],
+          "instrucoes": "Criar script .bat de inicialização no Windows que aguarda localhost:3000 responder antes de abrir o navegador, e script .bat de backup diário via pg_dump.",
+          "validacao": "Backup criado antes e depois da atualização; catálogo conferido com pg_restore --list. Scripts PowerShell passaram pela análise sintática. Ativação do agendamento depende da instalação no computador de operação."
+        },
+        {
+          "id": "6.2",
+          "status": "concluido",
+          "arquivos": [
+            "scripts/limpar-dados-teste.bat",
+            "scripts/limpar-dados-teste.mjs",
+            "scripts/lib/limpeza-dados-teste.mjs",
+            "scripts/lib/limpeza-dados-teste.test.mjs",
+            "docs/operacao-segura.md"
+          ],
+          "instrucoes": "Preparar instalação removendo somente dados operacionais de teste, preservando cadastros e PINs. Exigir confirmação com nome do banco local e backup completo validado; executar exclusões em transação, sem CASCADE ou alteração das sequências. Simulação por padrão.",
+          "validacao": "4 testes aprovados em tabelas temporárias, com rollback; simulação real e backup com catálogo verificado. Limpeza das tabelas operacionais reais não executada."
+        }
+      ]
+    },
+    {
+      "etapa": 7,
+      "titulo": "Correções de segurança e integridade",
+      "tarefas": [
+        {
+          "id": "7.1",
+          "status": "concluido",
+          "instrucoes": "Sessões opacas revogáveis no PostgreSQL, expiração, usuário ativo revalidado e limite persistente de tentativas de PIN."
+        },
+        {
+          "id": "7.2",
+          "status": "concluido",
+          "instrucoes": "Fechamento transacional idempotente, preços e autoria oficiais, modo consultado no servidor, versão da comanda e bloqueio de pendências."
+        },
+        {
+          "id": "7.3",
+          "status": "concluido",
+          "instrucoes": "Serialização de mutações, códigos diários distintos, lançamentos persistentes e polling do PDV."
+        },
+        {
+          "id": "7.4",
+          "status": "concluido",
+          "instrucoes": "Sangria limitada ao saldo, fechamento com contagem validada e estorno transacional com gerente e motivo. Histórico de movimentações da gaveta visível para conferência."
+        },
+        {
+          "id": "7.5",
+          "status": "concluido",
+          "instrucoes": "Entrega parcial, autoria histórica, feed de eventos, seleção de mesas configurada e bloqueio de alteração de vendas encerradas."
+        },
+        {
+          "id": "7.6",
+          "status": "concluido",
+          "instrucoes": "Gestão de operadores, PINs pessoais, seed restrito ao comando local, fontes locais e interface pt-BR."
+        },
+        {
+          "id": "7.7",
+          "status": "concluido",
+          "instrucoes": "Testes financeiros, integração PostgreSQL com rollback e concorrência, lint, tipos, build e verificação HTTP."
         }
       ]
     }
@@ -186,7 +313,55 @@
     "TA02": "Lançar Almoço e Carne Extra (2 pedaços); criar categoria 'Bomboniere' e cadastrar um bombom na hora; alterar preço no cadastro e verificar que lançamentos anteriores preservam o valor original.",
     "TA03": "Alternar entre Modo Comanda de Papel e Modo Pedidos do Salão exigindo PIN de Gerente; tentar fechar comanda de papel sem informar o número e confirmar o bloqueio; tentar selecionar mesa fora do intervalo configurado (1..N) e confirmar bloqueio.",
     "TA04": "Conta de R$ 70,00 paga com R$ 25,00 Pix + dinheiro com sequência (+60 Recebi, -15 Devolvi, +10 Recebi): conferir Recebido R$ 70,00, Devolvido R$ 15,00, Líquido R$ 55,00 e troco exato de R$ 10,00; bloquear fechamento se Devolvido superar Recebido.",
-    "TA05": "Fechar comanda da mesa e vender um item avulso no balcão em seguida: conferir dois códigos AAMMDD-NNNN distintos e comanda original encerrada.",
+    "TA05": "Selecionar Venda de balcão, adicionar quentinha sem número de comanda nem mesa, confirmar pagamento e fechar; conferir identificação automática e código diário único no recibo e nos relatórios. Em Comanda de papel, continuar bloqueando número vazio.",
     "TA06": "Reiniciar o PC Windows com turno e comanda abertos: conferir recuperação automática, acesso sem internet pelo Wi-Fi local e restauração de backup."
+  },
+  "observacoes_operacionais": [
+    "Pagamentos são apenas registrados e confirmados manualmente pelo caixa. Nenhuma cobrança ou devolução é executada em banco, Pix ou maquininha pelo sistema.",
+    "Modo atual: Comanda de Papel. Pedidos Direto do Salão permanece disponível para futura operação com tablets; não pressupõe integração financeira.",
+    "PINs existentes preservados conforme escolha do responsável. Configuração local é opcional para instalação inicial ou recuperação de acesso.",
+    "O backup anterior à atualização fica em backups/, ignorado pelo Git.",
+    "Agendamento de backup, impressão térmica física, reinício do Windows e restauração devem ser homologados no computador de operação."
+  ],
+  "validacao_seguranca": {
+    "data": "2026-12-04",
+    "testes_dominio": "14 aprovados: pagamentos, troco, permissões e agrupamento por autoria e preço histórico",
+    "testes_postgresql": "2 aprovados: fechamento, rollback, idempotência, histórico, pendências e concorrência",
+    "testes_http": "Aprovados: login, sessão opaca, cookie forjado, permissão, origem, logout, cancelamento de turno anterior com PIN, encerramento sem consumo, auditoria e bloqueio de venda paga. Dados temporários removidos.",
+    "tipos": "aprovado",
+    "lint": "aprovado sem avisos",
+    "build": "aprovado após corrigir Suspense na estrutura da aplicação",
+    "contrato_banco": "prisma db verify aprovado",
+    "integridade_dados_existentes": "9 comandas verificadas, sem divergências entre itens, totais e pagamentos",
+    "backup": "Backup completo criado e catálogo verificado; restauração completa ainda deve ser homologada em outro banco",
+    "testes_limpeza": "4 aprovados em tabelas temporárias; backup obrigatório, confirmação de destino, preservação de cadastros e rollback após exclusão parcial"
+  },
+  "homologacao_operacional": {
+    "status": "pendente",
+    "itens": [
+      "Ativar e conferir o agendamento diário no Windows com scripts/agendar-backup.bat.",
+      "Conferir impressão física em 58mm e 80mm.",
+      "Testar restauração em banco separado.",
+      "Testar reinício do Windows e início automático do PostgreSQL.",
+      "Homologar os tablets e o fluxo Pedidos Direto do Salão antes de ativá-lo no atendimento."
+    ]
+  },
+  "refinamentos_requisitos": {
+    "status": "pendente",
+    "itens": [
+      "RF02: cadastro de múltiplas áreas; a operação atual usa o salão principal e o total configurável de mesas.",
+      "RF05: classificação configurável dos grupos A/SC/SB/BP e expansão de bebidas; o resumo atual reconhece os nomes dos itens.",
+      "RF09: completar edição/desativação de categorias e edição de código rápido na interface.",
+      "RF15: acrescentar conferência individual dos meios eletrônicos na tela de fechamento do turno.",
+      "RNF01: continuar reduzindo componentes e centralizando as demais regras dos fluxos antigos em casos de uso."
+    ]
+  },
+  "validacao_revisao_atual": {
+    "data": "2026-12-04",
+    "escopo": "PDV, venda de balcão, sequência de dinheiro, operações em lote de sessões e mesas",
+    "revisao_estatica": "concluida",
+    "testes_automatizados": "não executados nesta revisão; autorização anterior de testes não usada após republicação das restrições do AGENTS.md",
+    "inspecao_visual": "pendente: Computer Use native pipe indisponível",
+    "pins": "preservados conforme instrução do responsável; nenhum hash alterado"
   }
 }

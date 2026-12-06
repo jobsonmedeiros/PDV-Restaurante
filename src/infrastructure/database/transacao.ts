@@ -1,3 +1,4 @@
+import { calcularDinheiroTurno } from "@/domain/services/CalculadoraTurno";
 import { db } from "@/prisma/db";
 
 export type Transacao = Parameters<Parameters<typeof db.transaction>[0]>[0];
@@ -15,6 +16,5 @@ export async function transacaoOperacional<T>(executar: (transacao: Transacao) =
 export async function calcularDinheiroEsperado(transacao: Transacao, turnoId: number, fundo: number) {
   const pagamentos = await transacao.orm.public.Pagamento.where({ turnoId, forma: "DINHEIRO" }).all();
   const movimentos = await transacao.orm.public.MovimentacaoCaixa.where({ turnoId }).all();
-  return fundo + pagamentos.reduce((soma, pagamento) => soma + pagamento.valorCentavos, 0)
-    + movimentos.reduce((soma, movimento) => soma + (movimento.tipo === "REFORCO" ? 1 : -1) * movimento.valorCentavos, 0);
+  return calcularDinheiroTurno(fundo, pagamentos, movimentos);
 }

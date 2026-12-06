@@ -1,6 +1,8 @@
 ﻿"use client";
 
 import { useState, useMemo, useCallback, useEffect, useRef } from "react";
+import { conferirHistoricoDinheiro } from "@/domain/services/ConferenciaPagamento";
+import { criarChaveOperacao } from "./criarChaveOperacao";
 import { useRouter } from "next/navigation";
 import { Produto } from "@/domain/entities/Produto";
 import { Comanda, ItemComanda } from "@/domain/entities/Comanda";
@@ -23,8 +25,6 @@ import {
   obterDadosPdvAction,
   alterarModoOperacaoAction,
   salvarTotalMesasAction,
-  criarCategoriaAction,
-  criarProdutoAction,
   finalizarVendaPdvAction,
 } from "@/actions/pagamentos";
 
@@ -70,6 +70,7 @@ export function usePdvController() {
   const [produtos, setProdutos] = useState<Produto[]>([]);
 
   const [numeroComandaPapel, setNumeroComandaPapel] = useState("");
+  const [vendaBalcao, setVendaBalcao] = useState(false);
   const [mesaPapelSelecionada, setMesaPapelSelecionada] = useState<
     number | null
   >(null);
@@ -141,6 +142,7 @@ export function usePdvController() {
         c.numeroMesa,
         c.nomeResponsavel,
         itensAtivos,
+        c.versao,
       );
     });
 
@@ -152,6 +154,9 @@ export function usePdvController() {
           : comandasMapeadas[0].id,
       );
     }
+    } catch {
+      setAvisoTela({ tipo: "erro", texto: "Não foi possível atualizar. Confira a conexão com o servidor." });
+    } finally { sincronizando.current = false; }
   }, []);
 
   useEffect(() => {
@@ -248,6 +253,7 @@ export function usePdvController() {
   }
 
   async function encerrarSessaoOperador() {
+    if (enviando.current || vendaPendente.current) { setAvisoTela({ tipo: "erro", texto: "Verifique o fechamento pendente antes de sair." }); return; }
     await encerrarSessaoAction();
     setOperadorLogado(null);
     router.push("/login");
@@ -309,39 +315,6 @@ export function usePdvController() {
     });
   }, []);
 
-  async function adicionarCategoria(nome: string) {
-    if (!possuiPermissaoCaixa() || !nome.trim()) return;
-    const res = await criarCategoriaAction(nome);
-    if (res.sucesso) sincronizarComBanco();
-  }
-
-  async function adicionarProduto(
-    nome: string,
-    categoriaId: number,
-    precoTexto: string,
-  ) {
-    if (!possuiPermissaoCaixa()) return;
-    const centavos =
-      CalculadoraFinanceira.converterTextoParaCentavos(precoTexto);
-    const res = await criarProdutoAction({
-      nome,
-      categoriaId,
-      precoCentavos: centavos,
-    });
-    if (!res.sucesso) {
-      setAvisoTela({
-        tipo: "erro",
-        texto: res.erro || "Erro ao cadastrar item.",
-      });
-      return;
-    }
-    setAvisoTela({
-      tipo: "sucesso",
-      texto: `Produto "${nome}" salvo no banco!`,
-    });
-    sincronizarComBanco();
-  }
-
   async function adicionarItemComanda(produto: Produto) {
     if (!comandaAtiva || !operadorLogado || !possuiPermissaoCaixa()) return;
     if (modoOperacao === "PEDIDOS_SALAO") {
@@ -356,7 +329,7 @@ export function usePdvController() {
       inseridoPorId: operadorLogado.id,
       inseridoPorNome: operadorLogado.nome,
     };
-    comandaAtiva.adicionarItem(item);
+    comandaAtiva.adicionarOuIncrementarItem(item);
     setVersaoEstado((v) => v + 1);
   }
 
@@ -418,46 +391,92 @@ export function usePdvController() {
     forma: FormaPagamentoEletronico,
     valorTexto: string,
   ) {
-    if (!possuiPermissaoCaixa()) return;
+    if (!possuiPermissaoCaixa()) return false;
     const centavos =
       CalculadoraFinanceira.converterTextoParaCentavos(valorTexto);
-    if (centavos <= 0) return;
+    if (centavos <= 0) {
+      setAvisoTela({ tipo: "erro", texto: "Informe um valor válido para o pagamento eletrônico." });
+      return false;
+    }
+    if (centavos > saldoRestanteCentavos) {
+      setAvisoTela({
+        tipo: "erro",
+        texto: `O pagamento excede o saldo restante de ${CalculadoraFinanceira.formatarMoedaBRL(saldoRestanteCentavos)}.`,
+      });
+      return false;
+    }
     contextoPagamento.current ??= comandaAtiva ? { comandaId: comandaAtiva.id, versao: comandaAtiva.versao } : null;
     setPagamentos((atual) => [
       ...atual,
-      { id: String(Date.now()), forma, valorCentavos: centavos },
+      { id: criarChaveOperacao(), forma, valorCentavos: centavos },
     ]);
+    return true;
   }
 
   function registrarNota(tipo: "RECEBI" | "DEVOLVI", valorTexto: string) {
-    if (!possuiPermissaoCaixa()) return;
+    if (!possuiPermissaoCaixa()) return false;
     const centavos =
       CalculadoraFinanceira.converterTextoParaCentavos(valorTexto);
-    if (centavos <= 0) return;
+    if (centavos <= 0) {
+      setAvisoTela({ tipo: "erro", texto: "Informe um valor válido para a movimentação em dinheiro." });
+      return false;
+    }
+    const movimento = { id: criarChaveOperacao(), tipo, valorCentavos: centavos };
+    try {
+      conferirHistoricoDinheiro([...movimentacoesNotas, movimento]);
+    } catch (erro) {
+      setAvisoTela({
+        tipo: "erro",
+        texto: erro instanceof Error ? erro.message : "Não foi possível registrar a movimentação em dinheiro.",
+      });
+      return false;
+    }
     contextoPagamento.current ??= comandaAtiva ? { comandaId: comandaAtiva.id, versao: comandaAtiva.versao } : null;
     setMovimentacoesNotas((atual) => [
       ...atual,
-      { id: String(Date.now()), tipo, valorCentavos: centavos },
+      movimento,
     ]);
+    return true;
   }
 
   function editarNota(id: string, novoValorTexto: string) {
-    if (!possuiPermissaoCaixa()) return;
+    if (!possuiPermissaoCaixa()) return false;
     const centavos =
       CalculadoraFinanceira.converterTextoParaCentavos(novoValorTexto);
-    setMovimentacoesNotas((atual) =>
-      atual.map((m) => (m.id === id ? { ...m, valorCentavos: centavos } : m)),
+    const movimentoOriginal = movimentacoesNotas.find((movimento) => movimento.id === id);
+    if (!movimentoOriginal || centavos <= 0) {
+      setAvisoTela({ tipo: "erro", texto: "Informe um valor válido para a movimentação em dinheiro." });
+      return false;
+    }
+    const movimentacoesAtualizadas = movimentacoesNotas.map((movimento) =>
+      movimento.id === id ? { ...movimento, valorCentavos: centavos } : movimento,
     );
+    const historicoAtualizado = CalculadoraFinanceira.detalharHistoricoNotas(movimentacoesAtualizadas);
+    if (historicoAtualizado.some((movimento) => movimento.saldoCentavos < 0)) {
+      setAvisoTela({ tipo: "erro", texto: "A devolução não pode superar o dinheiro recebido até aquele momento." });
+      return false;
+    }
+    setMovimentacoesNotas(movimentacoesAtualizadas);
+    return true;
+  }
+
+  function removerNota(id: string) {
+    if (!possuiPermissaoCaixa()) return;
+    const novas = movimentacoesNotas.filter(movimento => movimento.id !== id);
+    try { conferirHistoricoDinheiro(novas); setMovimentacoesNotas(novas); }
+    catch (erro) { setAvisoTela({ tipo: "erro", texto: erro instanceof Error ? erro.message : "Não foi possível corrigir o histórico." }); }
   }
 
   async function finalizarAtendimento() {
     if (enviando.current || !operadorLogado) return;
     if (!vendaPendente.current && !comandaAtiva) return;
+    const balcao = modoOperacao === "COMANDA_PAPEL" && vendaBalcao;
     const dados: DadosVenda = vendaPendente.current ?? {
-      chaveOperacao: crypto.randomUUID(), modoOperacao,
+      chaveOperacao: criarChaveOperacao(), modoOperacao,
       comandaSalaoId: modoOperacao === "PEDIDOS_SALAO" ? comandaAtiva!.id : undefined,
       versaoComanda: contextoPagamento.current?.versao ?? comandaAtiva!.versao,
-      numeroComandaPapel, numeroMesa: mesaPapelSelecionada,
+      vendaBalcao: balcao, numeroComandaPapel: balcao ? undefined : numeroComandaPapel,
+      numeroMesa: balcao ? null : mesaPapelSelecionada,
       itens: comandaAtiva!.listarItens().map(i => ({ produtoId: i.produto.id, quantidade: i.quantidade, precoUnitarioCentavos: i.produto.precoCentavos })),
       pagamentosEletronicos: pagamentos, movimentacoesNotas,
     };
@@ -469,6 +488,7 @@ export function usePdvController() {
     try {
       sessionStorage.setItem("pdv-venda-pendente", JSON.stringify(dados));
       const resultado = await finalizarVendaPdvAction(dados);
+      if (!resultado.sucesso && resultado.resultadoIncerto) { setFinalizacaoIncerta(true); setAvisoTela({ tipo: "erro", texto: resultado.erro + " Clique em Verificar fechamento." }); return; }
       vendaPendente.current = null; sessionStorage.removeItem("pdv-venda-pendente"); setFinalizacaoIncerta(false);
       if (!resultado.sucesso) { setAvisoTela({ tipo: "erro", texto: resultado.erro }); return; }
       if (dados.modoOperacao === "COMANDA_PAPEL") { setComandaPapel(new Comanda(0, "", null, "Comanda Papel")); setNumeroComandaPapel(""); setMesaPapelSelecionada(null); }
@@ -492,6 +512,13 @@ export function usePdvController() {
   }
   function limparConferencia() {
     if (enviando.current || vendaPendente.current) return;
+    if (movimentacoesNotas.length > 0) {
+      setAvisoTela({
+        tipo: "erro",
+        texto: "Há movimentações de dinheiro registradas. Não limpe a conferência; corrija somente os lançamentos incorretos no histórico.",
+      });
+      return;
+    }
     setPagamentos([]); setMovimentacoesNotas([]); contextoPagamento.current = null;
   }
 
@@ -512,13 +539,17 @@ export function usePdvController() {
     comandaSalaoId,
     setComandaSalaoId: selecionarComanda,
     numeroComandaPapel,
+    vendaBalcao,
+    alterarVendaBalcao: (balcao: boolean) => {
+      if (!possuiPermissaoCaixa()) return;
+      setVendaBalcao(balcao); setAvisoTela(null);
+    },
     setNumeroComandaPapel,
     mesaPapelSelecionada,
     setMesaPapelSelecionada,
     pagamentos,
     setPagamentos,
     movimentacoesNotas,
-    setMovimentacoesNotas,
     totalContaCentavos,
     saldoRestanteCentavos,
     totalRecebidoDinheiroCentavos,
@@ -531,13 +562,12 @@ export function usePdvController() {
     fecharModalPin: () => setModalPin((m) => ({ ...m, aberto: false })),
     solicitarAlteracaoModo,
     solicitarEdicaoTotalMesas,
-    adicionarCategoria,
-    adicionarProduto,
     adicionarItemComanda,
     solicitarRemocaoItem,
     registrarPagamento,
     registrarNota,
     editarNota,
+    removerNota,
     finalizarAtendimento,
   };
 }

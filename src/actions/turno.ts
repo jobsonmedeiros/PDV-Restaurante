@@ -1,5 +1,4 @@
 "use server";
-import { db } from "@/prisma/db";
 import { exigirSessao } from "@/infrastructure/security/sessao";
 import { executarAcao } from "@/infrastructure/security/executarAcao";
 import { transacaoOperacional, calcularDinheiroEsperado } from "@/infrastructure/database/transacao";

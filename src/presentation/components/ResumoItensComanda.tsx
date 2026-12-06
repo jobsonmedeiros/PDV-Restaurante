@@ -7,8 +7,10 @@ export function ResumoItensComanda({ itens }: { itens: ItemComandaResumo[] }) {
     { sigla: "SB", itens: ativos.filter(item => /sobremesa|pudim|doce/i.test(item.nomeHistorico)) },
     { sigla: "BP", itens: ativos.filter(item => /refrigerante|água|agua|bebida/i.test(item.nomeHistorico)) },
   ];
-  return <span className="flex flex-wrap gap-2">{grupos.map(grupo => <span key={grupo.sigla} title={grupo.itens.map(item => item.quantidade + "x " + item.nomeHistorico + (item.observacao ? " — " + item.observacao : "")).join("; ")}>
+  const gruposVisiveis = grupos.filter(grupo => grupo.itens.length > 0);
+  const totalItens = ativos.reduce((soma, item) => soma + item.quantidade, 0);
+  return <span className="flex flex-wrap gap-2">{gruposVisiveis.map(grupo => <span key={grupo.sigla} title={grupo.itens.map(item => item.quantidade + "x " + item.nomeHistorico + (item.observacao ? " — " + item.observacao : "")).join("; ")}>
     {grupo.sigla}: {grupo.itens.reduce((soma, item) => soma + item.quantidade, 0)}
     {grupo.sigla === "SC" && grupo.itens.map(item => <span className="block" key={item.id}>{item.quantidade}SC-{item.nomeHistorico.replace(/suco\s*/i, "")} {item.observacao}</span>)}
-  </span>)}</span>;
+  </span>)}{!gruposVisiveis.length && <span>{totalItens ? `${totalItens} itens` : "Sem itens"}</span>}</span>;
 }

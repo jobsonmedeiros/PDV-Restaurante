@@ -20,4 +20,9 @@ const resultado = spawnSync(executavel, ["--format=custom", "--no-password", "--
 if (resultado.error || resultado.status !== 0 || !existsSync(arquivo) || !statSync(arquivo).size) {
   console.error("Backup não concluído. Verifique o serviço PostgreSQL e PG_DUMP_PATH."); process.exit(1);
 }
-console.log("Backup criado: " + arquivo);
+const leitor = executavel.replace(/pg_dump(\.exe)?$/i, "pg_restore$1");
+const verificacao = spawnSync(leitor, ["--list", arquivo], { shell: false, encoding: "utf8" });
+if (verificacao.error || verificacao.status !== 0 || !verificacao.stdout?.includes("TABLE DATA")) {
+  console.error("Arquivo gerado, mas a verificação do catálogo de restauração falhou."); process.exit(1);
+}
+console.log("Backup criado e catálogo verificado: " + arquivo);

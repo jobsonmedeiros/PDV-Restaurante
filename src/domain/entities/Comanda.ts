@@ -1,4 +1,5 @@
-﻿import { Produto } from "./Produto";
+﻿import { validarInteiro } from "../services/Validacao";
+import { Produto } from "./Produto";
 
 export interface ItemComanda {
   readonly id: string;
@@ -26,6 +27,23 @@ export class Comanda {
     return [...this.itens];
   }
 
+  /** Agrupa a exibição sem alterar autoria, preço histórico ou IDs para remoção. */
+  public listarItensAgrupados(): Array<ItemComanda & { subtotalCentavos: number; itemRemocao: ItemComanda }> {
+    const grupos = new Map<string, ItemComanda & { subtotalCentavos: number; itemRemocao: ItemComanda }>();
+    for (const item of this.itens) {
+      const chave = JSON.stringify([item.produto.id, item.produto.nome, item.produto.precoCentavos, item.inseridoPorId]);
+      const grupo = grupos.get(chave);
+      if (grupo) {
+        grupo.quantidade += item.quantidade;
+        grupo.subtotalCentavos += this.calcularSubtotalItemCentavos(item.id);
+        grupo.itemRemocao = item;
+      } else {
+        grupos.set(chave, { ...item, subtotalCentavos: this.calcularSubtotalItemCentavos(item.id), itemRemocao: item });
+      }
+    }
+    return [...grupos.values()];
+  }
+
   public calcularTotalCentavos(): number {
     return this.itens.reduce(
       (acumulador, item) =>
@@ -35,25 +53,32 @@ export class Comanda {
   }
 
   public calcularSubtotalItemCentavos(itemId: string): number {
-    const item = this.itens.find(item => item.id === itemId);
+    const item = this.itens.find((item) => item.id === itemId);
     if (!item) throw new Error("Item não encontrado.");
     return item.produto.precoCentavos * item.quantidade;
   }
 
   public adicionarItem(item: ItemComanda): void {
-    if (item.quantidade <= 0) {
-      throw new Error("A quantidade do item deve ser maior que zero.");
-    }
+    validarInteiro(item.quantidade, "Quantidade", 1, 10000);
     this.itens.push(item);
   }
 
   public adicionarOuIncrementarItem(novoItem: ItemComanda): void {
+    validarInteiro(novoItem.quantidade, "Quantidade", 1, 10000);
     const existente = this.itens.find(
       (i) =>
         i.produto.id === novoItem.produto.id &&
-        i.inseridoPorId === novoItem.inseridoPorId,
+        i.inseridoPorId === novoItem.inseridoPorId &&
+        i.produto.precoCentavos === novoItem.produto.precoCentavos &&
+        i.produto.nome === novoItem.produto.nome,
     );
     if (existente) {
+      validarInteiro(
+        existente.quantidade + novoItem.quantidade,
+        "Quantidade",
+        1,
+        10000,
+      );
       existente.quantidade += novoItem.quantidade;
       return;
     }

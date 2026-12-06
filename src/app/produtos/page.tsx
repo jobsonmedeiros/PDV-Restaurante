@@ -11,6 +11,7 @@ import {
   excluirProdutoAction,
   ProdutoGestao,
 } from "@/actions/produtos";
+import { NavegacaoCadastros } from "@/presentation/components/NavegacaoCadastros";
 
 export default function PaginaGestaoProdutos() {
   const router = useRouter();
@@ -38,8 +39,11 @@ export default function PaginaGestaoProdutos() {
   }, [categoriaIdProd]);
 
   useEffect(() => {
-    carregar();
-  }, [carregar]);
+    listarCardapioGestaoAction().then(dados => {
+      setCategorias(dados.categorias); setProdutos(dados.produtos);
+      setCategoriaIdProd(atual => atual || dados.categorias[0]?.id || 0);
+    }).catch(() => setAviso({ tipo: "erro", texto: "Faça login como caixa ou gerente para acessar o catálogo." }));
+  }, []);
 
   async function handleCriarCategoria(e: React.FormEvent) {
     e.preventDefault();
@@ -71,16 +75,18 @@ export default function PaginaGestaoProdutos() {
     carregar();
   }
   return (
-    <div className="min-h-screen bg-slate-100 p-4 space-y-4">
+    <div className="pagina-produtos min-h-screen bg-slate-100 p-4 space-y-4">
       <header className="bg-white rounded-xl shadow p-3 flex justify-between items-center">
         <div>
-          <h1 className="text-lg font-black text-slate-900">Cardápio, Preços e Categorias</h1>
+          <h1 className="text-lg font-black text-slate-900">Produtos e categorias</h1>
           <p className="text-xs text-slate-500">Alterações de preço valem apenas para novos pedidos (vendas antigas ficam preservadas)</p>
         </div>
         <button type="button" onClick={() => router.push("/pdv")} className="bg-emerald-600 text-white px-4 py-2 rounded-lg text-xs font-extrabold cursor-pointer">
           Voltar ao PDV
         </button>
       </header>
+
+      <NavegacaoCadastros />
 
       {aviso && (
         <div className={`p-2.5 rounded-xl text-xs font-bold flex justify-between ${aviso.tipo === "erro" ? "bg-red-100 text-red-900" : "bg-emerald-100 text-emerald-900"}`}>
@@ -89,8 +95,8 @@ export default function PaginaGestaoProdutos() {
         </div>
       )}
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-        <div className="lg:col-span-4 space-y-4">
+      <div className="grade-gestao-produtos grid grid-cols-1 lg:grid-cols-12 gap-4">
+        <div className="coluna-formularios-produto lg:col-span-4 space-y-4">
           <form onSubmit={handleCriarCategoria} className="bg-white rounded-xl shadow p-4 space-y-2">
             <h2 className="font-black text-xs uppercase text-slate-800">Nova Categoria</h2>
             <div className="flex gap-2">
@@ -116,9 +122,9 @@ export default function PaginaGestaoProdutos() {
           </form>
         </div>
 
-        <div className="lg:col-span-8 bg-white rounded-xl shadow p-4 space-y-2">
+        <div className="painel-itens-cadastrados lg:col-span-8 bg-white rounded-xl shadow p-4 space-y-2">
           <h2 className="font-black text-xs uppercase text-slate-800 border-b pb-2">Itens Cadastrados ({produtos.length})</h2>
-          <div className="divide-y text-xs">
+          <div className="lista-produtos-cadastrados divide-y text-xs">
             {produtos.map((p) => (
               <div key={p.id} className="py-2.5 flex flex-wrap justify-between items-center gap-2">
                 {editandoId === p.id ? (
@@ -136,7 +142,8 @@ export default function PaginaGestaoProdutos() {
                       type="button"
                       onClick={async () => {
                         const centavos = CalculadoraFinanceira.converterTextoParaCentavos(editPreco);
-                        await editarProdutoAction({ id: p.id, nome: editNome, categoriaId: editCatId, precoCentavos: centavos, disponivel: p.disponivel });
+                        const resultado = await editarProdutoAction({ id: p.id, nome: editNome, categoriaId: editCatId, precoCentavos: centavos, disponivel: p.disponivel });
+                        if (!resultado.sucesso) { setAviso({ tipo: "erro", texto: resultado.erro }); return; }
                         setEditandoId(null);
                         carregar();
                       }}
@@ -168,7 +175,8 @@ export default function PaginaGestaoProdutos() {
                       <button
                         type="button"
                         onClick={async () => {
-                          await excluirProdutoAction(p.id);
+                          const resultado = await excluirProdutoAction(p.id);
+                          if (!resultado.sucesso) { setAviso({ tipo: "erro", texto: resultado.erro }); return; }
                           carregar();
                         }}
                         className="bg-red-100 text-red-900 px-2.5 py-1 rounded font-bold cursor-pointer"

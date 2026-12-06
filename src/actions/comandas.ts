@@ -125,22 +125,29 @@ export async function cancelarItemComandaAction(itemId: number, pinGerente?: str
     const itemAnterior = await db.orm.public.ItemComanda.where({ id: itemId }).first();
     if (!itemAnterior) throw new ErroRegra("Item inexistente.");
     let gerenteId: number | null = null;
-    if (itemAnterior.autorId !== operador.id) {
+    if (itemAnterior.autorId !== operador.id || pinGerente !== undefined) {
       if (!pinGerente) return { sucesso: false as const, exigePinGerente: true, erro: "Informe o PIN do gerente para remover o item de outro colaborador." };
       const autorizacao = await validarPinGerenteAction(pinGerente);
       if (!autorizacao.valido || !autorizacao.gerente) return { sucesso: false as const, exigePinGerente: true, erro: "PIN inválido ou limite de tentativas atingido." };
       gerenteId = autorizacao.gerente.id;
     }
     return transacaoOperacional(async transacao => {
-      const turno = await obterTurnoAberto(transacao);
+      const turno = await transacao.orm.public.TurnoCaixa.where({ status: "ABERTO" }).first();
       const item = await transacao.orm.public.ItemComanda.where({ id: itemId, cancelado: false }).first();
       if (!item) throw new ErroRegra("Item já cancelado.");
-      const comanda = await transacao.orm.public.Comanda.where({ id: item.comandaId, status: "ABERTA", turnoId: turno.id }).first();
-      if (!comanda) throw new ErroRegra("Venda encerrada. Use a devolução com PIN do gerente.");
+      const comanda = await transacao.orm.public.Comanda.where({ id: item.comandaId, status: "ABERTA" }).first();
+      if (!comanda) throw new ErroRegra("Comanda encerrada. Se a venda foi paga, use a devolução com PIN do gerente.");
+      if (await transacao.orm.public.Pagamento.where({ comandaId: comanda.id }).first()) {
+        throw new ErroRegra("Esta comanda possui pagamentos registrados. Confira a venda no caixa antes de cancelar.");
+      }
+      if ((item.autorId !== operador.id || comanda.turnoId !== turno?.id) && gerenteId === null) {
+        return { sucesso: false as const, exigePinGerente: true,
+          erro: "Informe o PIN do gerente para cancelar uma pendência de outro colaborador ou de um turno anterior." };
+      }
       await transacao.orm.public.ItemComanda.where({ id: item.id }).update({ cancelado: true, canceladoPorId: operador.id });
       await transacao.orm.public.Comanda.where({ id: comanda.id }).update({ valorTotalCentavos: comanda.valorTotalCentavos - item.subtotalCentavos, versao: comanda.versao + 1 });
       await registrarEventoComanda(transacao, operador.id, "CANCELAMENTO_ITEM", { comandaId: comanda.id, codigo: comanda.codigoDiario, mesaId: comanda.mesaId,
-        responsavel: comanda.nomeResponsavel, itemId: item.id, produto: item.nomeHistorico, quantidade: item.quantidade, autor: operador.nome, gerenteId });
+        responsavel: comanda.nomeResponsavel, itemId: item.id, produto: item.nomeHistorico, quantidade: item.quantidade, autor: operador.nome, gerenteId, turnoOriginalId: comanda.turnoId, foraTurnoAtual: comanda.turnoId !== turno?.id });
       return { sucesso: true as const };
     });
   });
@@ -150,5 +157,28 @@ export async function listarEventosComandasAction() {
   await exigirSessao();
   const eventos = await db.orm.public.LogAuditoria.where(log => log.acao.in(["INCLUSAO_ITEM", "CANCELAMENTO_ITEM", "ENTREGA_ITEM", "ABERTURA_COMANDA"]))
     .orderBy(log => log.id.desc()).limit(50).all();
-  return eventos.map(evento => ({ ...evento, criadoEm: evento.criadoEm.toISOString() }));
+  const mesas = await db.orm.public.Mesa.all();
+  return eventos.map(evento => {
+    let numeroMesa: number | null = null;
+    try { const dados = JSON.parse(evento.detalhes); numeroMesa = dados.mesa ?? mesas.find(mesa => mesa.id === dados.mesaId)?.numero ?? null; } catch { /* Evento antigo */ }
+    return { ...evento, numeroMesa, criadoEm: evento.criadoEm.toISOString() };
+  });
+}
+
+export async function cancelarComandaVaziaAction(comandaId: number, pinGerente: string) {
+  return executarAcao(async () => {
+    const operador = await exigirSessao(["GERENTE", "CAIXA", "GARCOM", "BUFE"]);
+    validarInteiro(comandaId, "Comanda");
+    const autorizacao = await validarPinGerenteAction(pinGerente);
+    if (!autorizacao.valido || !autorizacao.gerente) throw new ErroRegra("PIN do gerente inválido ou limite de tentativas atingido.");
+    return transacaoOperacional(async transacao => {
+      const comanda = await transacao.orm.public.Comanda.where({ id: comandaId, status: "ABERTA" }).first();
+      if (!comanda) throw new ErroRegra("Comanda indisponível ou já encerrada.");
+      if (await transacao.orm.public.Pagamento.where({ comandaId }).first()) throw new ErroRegra("Esta comanda possui pagamentos registrados. Confira a venda no caixa antes de cancelar.");
+      if (await transacao.orm.public.ItemComanda.where({ comandaId, cancelado: false }).first()) throw new ErroRegra("Cancele os itens ativos ou receba o pagamento antes de encerrar.");
+      await transacao.orm.public.Comanda.where({ id: comandaId }).update({ status: "CANCELADA", versao: comanda.versao + 1 });
+      await registrarEventoComanda(transacao, operador.id, "CANCELAMENTO_COMANDA", { comandaId, codigo: comanda.codigoDiario, gerenteId: autorizacao.gerente!.id, turnoOriginalId: comanda.turnoId, motivo: "Comanda sem consumo" });
+      return { sucesso: true as const };
+    });
+  });
 }

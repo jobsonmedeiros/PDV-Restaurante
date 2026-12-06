@@ -32,6 +32,8 @@ O restaurante serve almoço regional self-service **sem balança** (cliente se s
 
 **RF04 — Lançamento e Permissão de Remoção de Itens:** Cada lançamento guarda `inseridoPorId`, `inseridoPorNome`, data, hora, produto, quantidade, preço unitário histórico e observações. **Regra de remoção:** o próprio autor do lançamento remove/altera livremente; remover item lançado por **outro colaborador** exige PIN do `GERENTE` e grava log de auditoria.
 
+**Pendências de turnos anteriores (RF04):** Comandas ainda abertas e sem pagamentos registrados podem ter itens cancelados mediante PIN do gerente, mesmo sem turno aberto. Preservar o turno original, os lançamentos e a autorização na auditoria. Uma comanda sem itens ativos pode ser encerrada como cancelada, também com PIN. Vendas pagas continuam sujeitas ao fluxo de devolução do RF16.
+
 **RF05 — Tela Compartilhada da Cozinha e Salão:** Mostrar comandas abertas por mesa, nome e número. Usar colunas resumidas `A` (Almoço), `SC` (Suco com sabor, ex: `2SC-Acerola`), `SB` (Sobremesa) e `BP` (Bebida Pronta, expansível ao clicar). A cozinha consulta `SC` e `SB` diretamente nesse fluxo, sem etapa de envio.
 
 **RF06 — Histórico e Notificações:** Exibir feed de inclusões, alterações e cancelamentos com item, quantidade, comanda, mesa, responsável, horário e autor, destacando visualmente cancelamentos de `SC` e `SB` para a cozinha.
@@ -45,11 +47,13 @@ O restaurante serve almoço regional self-service **sem balança** (cliente se s
 **RF10 — Disponibilidade Diária:** Na abertura do caixa e durante o turno, permitir marcar itens como indisponíveis (`disponivel = false`); itens indisponíveis somem imediatamente das telas de lançamento.
 **RF11 — Bloqueio de Pendências no Fechamento:** No modo integrado do salão, verificar se existem itens pendentes de entrega antes de concluir o pagamento. Se houver, bloquear o fechamento para o caixa marcar como entregue ou cancelar mediante PIN de `GERENTE`.
 
-**RF12 — Pagamento Misto e Validação de Comanda:** Receber `DINHEIRO`, `PIX`, `CRÉDITO` e `DÉBITO` com caixa aberto, permitindo pagamento misto na mesma conta com confirmação manual pelo caixa. **Bloqueio obrigatório:** impedir finalização caso não haja identificação válida (ex.: `Nº da Comanda de Papel` vazio no modo papel) ou se o valor pago for menor que o total.
+**RF12 — Pagamento Misto e Validação de Comanda:** Receber `DINHEIRO`, `PIX`, `CRÉDITO` e `DÉBITO` com caixa aberto, permitindo pagamento misto na mesma conta com confirmação manual pelo caixa. **Bloqueio obrigatório:** impedir finalização caso não haja identificação válida (ex.: `Nº da Comanda de Papel` vazio no modo papel) ou se o valor pago for menor que o total. A venda de balcão explicitamente selecionada usa a identificação automática prevista no RF14.
 
 **RF13 — Controle de Troco Editável (Recebi / Devolvi):** Para pagamentos em dinheiro, disponibilizar botões dedicados **Recebi** e **Devolvi** com histórico editável das cédulas movimentadas (ex.: `+60 Recebi`, `-15 Devolvi`, `+10 Recebi`). Calcular o saldo líquido em mãos, o troco exato (`max(0, Saldo_Liquido - Total_Dinheiro)`) e imprimir a sequência no recibo interno.
 
-**RF14 — Venda Avulsa no Balcão:** Registrar venda avulsa sem vínculo com mesa (ex.: bombom ou picolé), gerando numeração própria (`AAMMDD-NNNN`).
+**Observação operacional do RF13:** Dinheiro e Pix/cartões ocupam áreas separadas, simultaneamente visíveis no computador. Sugerir composição do troco pendente e adicional opcional sem presumir estoque, arredondar centavos ou registrar movimentos automaticamente; clicar na sugestão somente preenche o campo. Moedas comuns: R$ 0,05, R$ 0,10, R$ 0,25, R$ 0,50 e R$ 1,00; R$ 0,01 permanece válido, mas é raro. Cédulas consideradas: R$ 2, R$ 5, R$ 10, R$ 20, R$ 50, R$ 100 e R$ 200. Recebi / Devolvi é o próprio registro do pagamento em dinheiro. Cada troca posterior gera nova movimentação; o cálculo deve descontar todo troco já entregue, sem apagar a sequência real. Valores como R$ 3 e R$ 30 são combinações de notas e/ou moedas. Exemplos completos e orientações ao caixa estão em [Operação segura — recebimento e troco](operacao-segura.md#recebimento-de-dinheiro-troca-de-notas-e-prevenção-de-erros).
+
+**RF14 — Venda Avulsa no Balcão:** No PDV em Comanda de Papel, permitir selecionar explicitamente Venda de balcão para qualquer produto disponível, incluindo quentinhas, bebidas e bomboniere. Dispensar número de comanda de papel, mesa e nome do cliente; identificar automaticamente como Venda de balcão e gerar código próprio (`AAMMDD-NNNN`). Exigir operador, turno aberto, confirmação manual dos pagamentos e troco quitado. Registrar a venda normalmente nos relatórios, recibo e auditoria, sem mudar o modo do restaurante.
 
 **RF15 — Gestão de Turno de Caixa:** Abrir turno com fundo inicial em dinheiro. Registrar reforço e sangria com motivo obrigatório (limitada ao saldo em espécie). Fechar turno com contagem física e conferência dos meios, exibindo sobra ou falta.
 
@@ -63,7 +67,7 @@ O restaurante serve almoço regional self-service **sem balança** (cliente se s
 
 ## 3. Regras de Negócio (RN)
 
-* **RN01:** Toda comanda exige identificação válida no fechamento (`Nº da Comanda de Papel` no modo papel, ou `Mesa`/`Responsável` no modo salão). Pagamentos mistos compõem a mesma quitação.
+* **RN01:** Toda comanda exige identificação válida no fechamento (`Nº da Comanda de Papel` no modo papel, ou `Mesa`/`Responsável` no modo salão). A venda avulsa do RF14 é identificada automaticamente pelo código e pelo tipo Venda de balcão, sem exigir comanda física. Pagamentos mistos compõem a mesma quitação.
 * **RN02:** Duas aberturas simultâneas recebem códigos sequenciais distintos (`AAMMDD-NNNN`) em transação atômica usando o horário local do Windows.
 * **RN03:** Self-service sem balança: o almoço inclui até 2 porções de carne. Cada porção de carne extra equivale sempre a **2 pedaços adicionais**. Segunda ida ao bufê gera novo almoço integral.
 * **RN04:** Categorias dinâmicas (ex.: `Bomboniere`) e produtos possuem preços individualizados em centavos, preservando valores históricos em vendas já lançadas.

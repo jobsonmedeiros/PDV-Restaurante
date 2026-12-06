@@ -1,6 +1,8 @@
+import { Suspense } from "react";
 import type { Metadata } from "next";
 import "./globals.css";
-export const metadata: Metadata = { title: "Restaurante Bessa — PDV", description: "Controle local de comandas e pagamentos com confirmação manual" };
+import { EstruturaAplicacao } from "@/presentation/components/EstruturaAplicacao";
+export const metadata: Metadata = { title: "Restaurante do Chef — PDV", description: "Controle local de comandas e pagamentos com confirmação manual" };
 export default function RootLayout({ children }: { children: React.ReactNode }) {
-  return <html lang="pt-BR"><body>{children}</body></html>;
+  return <html lang="pt-BR"><body><Suspense fallback={<p role="status">Carregando o sistema…</p>}><EstruturaAplicacao>{children}</EstruturaAplicacao></Suspense></body></html>;
 }

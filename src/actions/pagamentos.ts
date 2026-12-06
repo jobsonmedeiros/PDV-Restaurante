@@ -57,7 +57,7 @@ export async function salvarTotalMesasAction(novoTotal: number, pinGerente: stri
         if (!existente) await transacao.orm.public.Mesa.create({ numero, ativa: true });
         else if (!existente.ativa) await transacao.orm.public.Mesa.where({ id: existente.id }).update({ ativa: true });
       }
-      if (removidas.length) await transacao.orm.public.Mesa.where(m => m.id.in(removidas)).update({ ativa: false });
+      if (removidas.length) await transacao.orm.public.Mesa.where(m => m.id.in(removidas)).updateAll({ ativa: false });
       await transacao.orm.public.ConfiguracaoRestaurante.where({ id: 1 }).update({ totalMesas: novoTotal });
       await registrarEventoComanda(transacao, autorizacao.gerente!.id, "EDICAO_TOTAL_MESAS", { novoTotal });
       return { sucesso: true as const };

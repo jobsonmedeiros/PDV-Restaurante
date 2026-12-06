@@ -13,14 +13,30 @@ export interface MovimentacaoNota {
 }
 
 export class CalculadoraFinanceira {
+  public static detalharHistoricoNotas(
+    movimentacoes: ReadonlyArray<MovimentacaoNota>,
+  ) {
+    let saldoCentavos = 0;
+    return movimentacoes.map((movimentacao) => {
+      saldoCentavos +=
+        movimentacao.tipo === "RECEBI"
+          ? movimentacao.valorCentavos
+          : -movimentacao.valorCentavos;
+      return { ...movimentacao, saldoCentavos };
+    });
+  }
+
   public static calcularTotalEletronicoCentavos(
-    pagamentosEletronicos: ReadonlyArray<RegistroPagamentoEletronico>
+    pagamentosEletronicos: ReadonlyArray<RegistroPagamentoEletronico>,
   ): number {
-    return pagamentosEletronicos.reduce((acc, pag) => acc + pag.valorCentavos, 0);
+    return pagamentosEletronicos.reduce(
+      (acc, pag) => acc + pag.valorCentavos,
+      0,
+    );
   }
 
   public static calcularTotalRecebidoDinheiroCentavos(
-    movimentacoes: ReadonlyArray<MovimentacaoNota>
+    movimentacoes: ReadonlyArray<MovimentacaoNota>,
   ): number {
     return movimentacoes
       .filter((m) => m.tipo === "RECEBI")
@@ -28,7 +44,7 @@ export class CalculadoraFinanceira {
   }
 
   public static calcularTotalDevolvidoDinheiroCentavos(
-    movimentacoes: ReadonlyArray<MovimentacaoNota>
+    movimentacoes: ReadonlyArray<MovimentacaoNota>,
   ): number {
     return movimentacoes
       .filter((m) => m.tipo === "DEVOLVI")
@@ -36,7 +52,7 @@ export class CalculadoraFinanceira {
   }
 
   public static calcularLiquidoDinheiroCentavos(
-    movimentacoes: ReadonlyArray<MovimentacaoNota>
+    movimentacoes: ReadonlyArray<MovimentacaoNota>,
   ): number {
     return (
       this.calcularTotalRecebidoDinheiroCentavos(movimentacoes) -
@@ -46,21 +62,24 @@ export class CalculadoraFinanceira {
 
   public static calcularTotalPagoGeralCentavos(
     pagamentosEletronicos: ReadonlyArray<RegistroPagamentoEletronico>,
-    movimentacoesNotas: ReadonlyArray<MovimentacaoNota>
+    movimentacoesNotas: ReadonlyArray<MovimentacaoNota>,
   ): number {
-    const eletronico = this.calcularTotalEletronicoCentavos(pagamentosEletronicos);
-    const liquidoDinheiro = this.calcularLiquidoDinheiroCentavos(movimentacoesNotas);
+    const eletronico = this.calcularTotalEletronicoCentavos(
+      pagamentosEletronicos,
+    );
+    const liquidoDinheiro =
+      this.calcularLiquidoDinheiroCentavos(movimentacoesNotas);
     return eletronico + liquidoDinheiro;
   }
 
   public static calcularSaldoRestanteCentavos(
     totalContaCentavos: number,
     pagamentosEletronicos: ReadonlyArray<RegistroPagamentoEletronico>,
-    movimentacoesNotas: ReadonlyArray<MovimentacaoNota>
+    movimentacoesNotas: ReadonlyArray<MovimentacaoNota>,
   ): number {
     const pagoGeral = this.calcularTotalPagoGeralCentavos(
       pagamentosEletronicos,
-      movimentacoesNotas
+      movimentacoesNotas,
     );
     return Math.max(0, totalContaCentavos - pagoGeral);
   }
@@ -68,11 +87,11 @@ export class CalculadoraFinanceira {
   public static calcularTrocoCentavos(
     totalContaCentavos: number,
     pagamentosEletronicos: ReadonlyArray<RegistroPagamentoEletronico>,
-    movimentacoesNotas: ReadonlyArray<MovimentacaoNota>
+    movimentacoesNotas: ReadonlyArray<MovimentacaoNota>,
   ): number {
     const pagoGeral = this.calcularTotalPagoGeralCentavos(
       pagamentosEletronicos,
-      movimentacoesNotas
+      movimentacoesNotas,
     );
     return Math.max(0, pagoGeral - totalContaCentavos);
   }
@@ -86,10 +105,20 @@ export class CalculadoraFinanceira {
 
   public static converterTextoParaCentavos(valorTexto: string): number {
     const texto = valorTexto.trim().replace(/^R\$\s*/, "");
-    if (!/^(?:\d{1,3}(?:\.\d{3})+|\d+)(?:,\d{1,2})?$/.test(texto) && !/^\d+(?:\.\d{1,2})?$/.test(texto)) return 0;
-    const normalizado = texto.includes(",") ? texto.replaceAll(".", "").replace(",", ".") : texto;
+    if (
+      !/^(?:\d{1,3}(?:\.\d{3})+|\d+)(?:,\d{1,2})?$/.test(texto) &&
+      !/^\d+(?:\.\d{1,2})?$/.test(texto)
+    )
+      return 0;
+    const normalizado = texto.includes(",")
+      ? texto.replaceAll(".", "").replace(",", ".")
+      : /^\d{1,3}(?:\.\d{3})+$/.test(texto)
+        ? texto.replaceAll(".", "")
+        : texto;
     const valorNumerico = Number(normalizado);
     const centavos = Math.round(valorNumerico * 100);
-    return Number.isSafeInteger(centavos) && centavos <= 2147483647 ? centavos : 0;
+    return Number.isSafeInteger(centavos) && centavos <= 2147483647
+      ? centavos
+      : 0;
   }
 }

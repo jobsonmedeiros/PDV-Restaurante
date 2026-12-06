@@ -9,10 +9,7 @@ export function conferirPagamento(total: number, pagamentos: readonly RegistroPa
     if (!pagamento || !["PIX", "DEBITO", "CREDITO"].includes(pagamento.forma)) throw new ErroRegra("Forma de pagamento inválida.");
     validarInteiro(pagamento.valorCentavos, "Pagamento");
   }
-  for (const nota of notas) {
-    if (!nota || !["RECEBI", "DEVOLVI"].includes(nota.tipo)) throw new ErroRegra("Movimentação de cédula inválida.");
-    validarInteiro(nota.valorCentavos, "Cédula");
-  }
+  conferirHistoricoDinheiro(notas);
   const eletronico = CalculadoraFinanceira.calcularTotalEletronicoCentavos(pagamentos);
   const dinheiro = CalculadoraFinanceira.calcularLiquidoDinheiroCentavos(notas);
   validarInteiro(eletronico, "Total eletrônico", 0);
@@ -24,4 +21,17 @@ export function conferirPagamento(total: number, pagamentos: readonly RegistroPa
   const troco = CalculadoraFinanceira.calcularTrocoCentavos(total, pagamentos, notas);
   if (troco > 0) throw new ErroRegra("Registre em Devolvi o troco de " + CalculadoraFinanceira.formatarMoedaBRL(troco) + " antes de finalizar.");
   return { dinheiroCentavos: total - eletronico, trocoCentavos: 0 };
+}
+
+/** Cada saída precisa estar coberta pelo dinheiro já recebido naquele momento. */
+export function conferirHistoricoDinheiro(notas: readonly MovimentacaoNota[]) {
+  if (!Array.isArray(notas) || notas.length > 200) throw new ErroRegra("Histórico de dinheiro inválido.");
+  let saldo = 0;
+  for (const nota of notas) {
+    if (!nota || !["RECEBI", "DEVOLVI"].includes(nota.tipo)) throw new ErroRegra("Movimentação de dinheiro inválida.");
+    validarInteiro(nota.valorCentavos, "Movimentação");
+    saldo += nota.tipo === "RECEBI" ? nota.valorCentavos : -nota.valorCentavos;
+    if (saldo < 0) throw new ErroRegra("O valor devolvido não pode superar o dinheiro recebido até aquele momento.");
+    validarInteiro(saldo, "Saldo de dinheiro", 0);
+  }
 }

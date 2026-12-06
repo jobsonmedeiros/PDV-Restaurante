@@ -27,7 +27,7 @@ function ConteudoReciboVenda() {
       obterReciboVendaAction(comandaId).then((res) => {
         if (res.sucesso && res.recibo) setRecibo(res.recibo);
         else setAviso(res.erro || "Recibo não encontrado.");
-      });
+      }).catch(() => setAviso("Não foi possível carregar. Confira a sessão e o servidor."));
     }
   }, [comandaId]);
 
@@ -43,16 +43,17 @@ function ConteudoReciboVenda() {
   }
 
   return (
-    <div className="min-h-screen bg-slate-100 p-4 space-y-4 print:bg-white print:p-0">
+    <div className="min-h-screen bg-slate-100 p-4 print:bg-white print:p-0">
+      <style>{"@media print { @page { size: " + larguraMm + "mm auto; margin: 2mm; } }"}</style>
       <ModalPinGerente
         aberto={modalDevolucaoAberto}
         titulo="Estornar / Cancelar Venda"
-        descricao={`Confirme o cancelamento da venda ${recibo.codigoDiario} com o PIN do Gerente.`}
+        descricao={`Confirme que a devolução foi realizada também na maquininha ou Pix e autorize o cancelamento da venda ${recibo.codigoDiario} com o PIN do Gerente.`}
         mensagemErro={erroModal}
         aoConfirmar={async (pin) => {
           const res = await registrarDevolucaoVendaAction({
             comandaId: recibo.id,
-            motivo: motivoDevolucao || "Devolução solicitada no caixa",
+            motivo: motivoDevolucao,
             pinGerente: pin,
           });
           if (!res.sucesso) {
@@ -69,39 +70,45 @@ function ConteudoReciboVenda() {
         }}
       />
 
-      <div className="max-w-md mx-auto bg-white rounded-xl shadow p-3 flex flex-wrap justify-between items-center gap-2 print:hidden">
-        <div className="flex gap-1">
-          <button type="button" onClick={() => setLarguraMm(58)} className={`px-2.5 py-1 rounded text-xs font-bold cursor-pointer ${larguraMm === 58 ? "bg-slate-900 text-white" : "bg-slate-100"}`}>
-            58mm
-          </button>
-          <button type="button" onClick={() => setLarguraMm(80)} className={`px-2.5 py-1 rounded text-xs font-bold cursor-pointer ${larguraMm === 80 ? "bg-slate-900 text-white" : "bg-slate-100"}`}>
-            80mm
-          </button>
-        </div>
+      <main className="layout-recibo-venda mx-auto grid w-full max-w-3xl grid-cols-1 items-start gap-4 md:grid-cols-[300px_minmax(0,1fr)] print:block">
+        <ReciboTermico recibo={recibo} larguraMm={larguraMm} />
 
-        <div className="flex gap-2">
-          <button type="button" onClick={() => window.print()} className="bg-emerald-600 text-white px-3 py-1.5 rounded-lg text-xs font-extrabold cursor-pointer">
-            Imprimir Recibo
-          </button>
-          <button type="button" onClick={() => router.push("/pdv")} className="bg-slate-200 text-slate-900 px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer">
-            Voltar ao PDV
-          </button>
-        </div>
-      </div>
+        <aside className="controles-recibo-venda grid gap-3 print:hidden">
+          {aviso && <p role="status" className="rounded-lg border border-amber-300 bg-amber-100 p-3 text-sm text-amber-950">{aviso}</p>}
 
-      <ReciboTermico recibo={recibo} larguraMm={larguraMm} />
+          <section className="rounded-xl bg-white p-4 shadow">
+            <h2 className="mb-3 text-sm font-bold text-slate-800">Impressão do recibo</h2>
+            <div className="mb-3 flex gap-2" role="group" aria-label="Largura do papel">
+              <button type="button" aria-pressed={larguraMm === 58} onClick={() => setLarguraMm(58)} className={`min-h-11 flex-1 rounded-lg px-3 text-sm font-bold ${larguraMm === 58 ? "bg-slate-900 text-white" : "bg-slate-100 text-slate-800"}`}>
+                58 mm
+              </button>
+              <button type="button" aria-pressed={larguraMm === 80} onClick={() => setLarguraMm(80)} className={`min-h-11 flex-1 rounded-lg px-3 text-sm font-bold ${larguraMm === 80 ? "bg-slate-900 text-white" : "bg-slate-100 text-slate-800"}`}>
+                80 mm
+              </button>
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <button type="button" onClick={() => window.print()} className="min-h-11 rounded-lg bg-emerald-700 px-3 text-sm font-bold text-white">
+                Imprimir
+              </button>
+              <button type="button" onClick={() => router.push("/pdv")} className="min-h-11 rounded-lg bg-slate-200 px-3 text-sm font-bold text-slate-900">
+                Voltar ao PDV
+              </button>
+            </div>
+          </section>
 
-      {recibo.status !== "CANCELADA" && (
-        <div className="max-w-md mx-auto bg-white rounded-xl shadow p-3 space-y-2 print:hidden">
-          <p className="text-xs font-bold text-red-800">Precisa estornar esta venda?</p>
-          <div className="flex gap-2">
-            <input type="text" placeholder="Motivo da devolução..." value={motivoDevolucao} onChange={(e) => setMotivoDevolucao(e.target.value)} className="flex-1 border rounded px-2.5 py-1.5 text-xs" />
-            <button type="button" onClick={() => setModalDevolucaoAberto(true)} className="bg-red-700 text-white px-3 py-1.5 rounded text-xs font-bold cursor-pointer">
-              Estornar (Gerente)
-            </button>
-          </div>
-        </div>
-      )}
+          {recibo.status !== "CANCELADA" && (
+            <section className="rounded-xl bg-white p-4 shadow">
+              <h2 className="mb-3 text-sm font-bold text-red-800">Estornar esta venda</h2>
+              <div className="flex gap-2">
+                <input type="text" aria-label="Motivo da devolução" placeholder="Motivo da devolução" value={motivoDevolucao} onChange={(e) => setMotivoDevolucao(e.target.value)} className="min-h-11 min-w-0 flex-1 rounded-lg border border-slate-300 px-3 text-sm" />
+                <button type="button" onClick={() => { if (!motivoDevolucao.trim()) { setAviso("Informe o motivo da devolução."); return; } setModalDevolucaoAberto(true); }} className="min-h-11 shrink-0 rounded-lg bg-red-700 px-3 text-sm font-bold text-white">
+                  Estornar
+                </button>
+              </div>
+            </section>
+          )}
+        </aside>
+      </main>
     </div>
   );
 }

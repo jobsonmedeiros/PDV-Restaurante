@@ -1,6 +1,8 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import Image from "next/image";
+import { ArrowRight } from "lucide-react";
+import React, { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   autenticarOperadorAction,
@@ -14,7 +16,39 @@ interface OperadorCard {
   perfil: PerfilUsuario;
 }
 
-const TECLAS = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "Limpar", "0", "Apagar"];
+const nomesFuncoes: Record<PerfilUsuario, string> = { GERENTE: "Gerente", CAIXA: "Caixa", GARCOM: "Garçom", COZINHA: "Cozinha", BUFE: "Bufê" };
+
+const imagensLogin = Array.from(
+  { length: 9 },
+  (_, indice) => `/imagens-login/img%20(${indice + 1}).jpg`,
+);
+const chaveUltimaImagemLogin = "restaurante-chef-ultima-imagem-login";
+let armazenamentoLoginDisponivel = true;
+
+function obterUltimaImagemLogin(): number | null {
+  if (!armazenamentoLoginDisponivel) return null;
+  try {
+    const valorSalvo = window.localStorage.getItem(chaveUltimaImagemLogin);
+    const indice = valorSalvo === null ? Number.NaN : Number(valorSalvo);
+    return Number.isInteger(indice) && indice >= 0 && indice < imagensLogin.length
+      ? indice
+      : null;
+  } catch (erro) {
+    armazenamentoLoginDisponivel = false;
+    console.error("Não foi possível recuperar a última imagem do login.", erro);
+    return null;
+  }
+}
+
+function salvarUltimaImagemLogin(indice: number): void {
+  if (!armazenamentoLoginDisponivel) return;
+  try {
+    window.localStorage.setItem(chaveUltimaImagemLogin, String(indice));
+  } catch (erro) {
+    armazenamentoLoginDisponivel = false;
+    console.error("Não foi possível salvar a última imagem do login.", erro);
+  }
+}
 
 export default function PaginaLogin() {
   const router = useRouter();
@@ -23,32 +57,68 @@ export default function PaginaLogin() {
   const [pin, setPin] = useState("");
   const [erro, setErro] = useState("");
   const [carregando, setCarregando] = useState(false);
+  const [imagemAtual, setImagemAtual] = useState<number | null>(null);
+  const [imagemAnterior, setImagemAnterior] = useState<number | null>(null);
+  const imagemAtualRef = useRef<number | null>(null);
+  const campoPinRef = useRef<HTMLInputElement>(null);
+  const selecionado = operadores.find(operador => operador.id === selecionadoId);
 
   useEffect(() => {
-    setPin("");
     listarOperadoresAtivosAction().then((lista) => {
       setOperadores(lista);
       if (lista.length > 0) setSelecionadoId(lista[0].id);
-    });
+    }).catch(() => setErro("Servidor indisponível. Verifique a configuração local."));
   }, []);
 
-  function pressionarTecla(tecla: string) {
-    setErro("");
-    if (tecla === "Limpar") {
-      setPin("");
-      return;
+  useEffect(() => {
+    const ultimaImagem = obterUltimaImagemLogin();
+    const quantidadePossivel = imagensLogin.length - (ultimaImagem === null ? 0 : 1);
+    const sorteada = Math.floor(Math.random() * quantidadePossivel);
+    const inicial = ultimaImagem !== null && sorteada >= ultimaImagem ? sorteada + 1 : sorteada;
+    imagemAtualRef.current = inicial;
+    salvarUltimaImagemLogin(inicial);
+    const quadro = window.requestAnimationFrame(() => setImagemAtual(inicial));
+
+    let intervalo: number | undefined;
+    const avancarImagem = () => {
+      const atual = imagemAtualRef.current;
+      if (atual === null) return;
+      const seguinte = (atual + 1) % imagensLogin.length;
+      imagemAtualRef.current = seguinte;
+      setImagemAnterior(atual);
+      setImagemAtual(seguinte);
+      salvarUltimaImagemLogin(seguinte);
+    };
+    const sincronizarReproducao = () => {
+      if (intervalo !== undefined) window.clearInterval(intervalo);
+      intervalo = undefined;
+      if (!document.hidden) intervalo = window.setInterval(avancarImagem, 6000);
+    };
+
+    document.addEventListener("visibilitychange", sincronizarReproducao);
+    sincronizarReproducao();
+    return () => {
+      if (intervalo !== undefined) window.clearInterval(intervalo);
+      window.cancelAnimationFrame(quadro);
+      document.removeEventListener("visibilitychange", sincronizarReproducao);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (
+      selecionado &&
+      window.matchMedia("(min-width: 761px) and (pointer: fine)").matches
+    ) {
+      campoPinRef.current?.focus({ preventScroll: true });
     }
-    if (tecla === "Apagar") {
-      setPin((atual) => atual.slice(0, -1));
-      return;
-    }
-    if (pin.length < 8) {
-      setPin((atual) => atual + tecla);
-    }
-  }
+  }, [selecionado]);
 
   async function confirmarAcesso(e: React.FormEvent) {
     e.preventDefault();
+    if (!selecionadoId) {
+      setErro("Selecione sua função para continuar.");
+      return;
+    }
     if (!pin) {
       setErro("Digite seu PIN pessoal.");
       return;
@@ -57,7 +127,9 @@ export default function PaginaLogin() {
     setCarregando(true);
     setErro("");
 
-    const resposta = await autenticarOperadorAction(pin, false, selecionadoId ?? undefined);
+    let resposta;
+    try { resposta = await autenticarOperadorAction(pin, false, selecionadoId ?? undefined); }
+    catch { setErro("Servidor indisponível. Verifique sua conexão."); setCarregando(false); return; }
     setCarregando(false);
 
     if (!resposta.sucesso || !resposta.operador) {
@@ -72,88 +144,152 @@ export default function PaginaLogin() {
       router.push("/painel");
     }
   }
-  return (
-    <div className="min-h-screen bg-slate-900 flex items-center justify-center p-4">
-      <div className="bg-white rounded-2xl shadow-2xl p-6 w-full max-w-2xl grid grid-cols-1 md:grid-cols-2 gap-6">
-        <div className="space-y-3">
-          <div>
-            <h1 className="text-xl font-black text-slate-900">PDV Restaurante Bessa</h1>
-            <p className="text-xs text-slate-500">Selecione seu perfil ou digite seu PIN</p>
-          </div>
 
-          <div className="grid grid-cols-1 gap-2 max-h-72 overflow-y-auto pr-1">
-            {operadores.map((op) => (
-              <button
-                key={op.id}
-                type="button"
-                onClick={() => {
-                  setSelecionadoId(op.id);
-                  setPin("");
-                  setErro("");
-                }}
-                className={`p-3 rounded-xl border text-left flex justify-between items-center cursor-pointer transition ${
-                  selecionadoId === op.id
-                    ? "bg-emerald-50 border-emerald-600 text-emerald-950 font-bold"
-                    : "bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100"
-                }`}
-              >
-                <span className="text-sm font-bold">{op.nome}</span>
-                <span className="text-[10px] font-extrabold px-2 py-0.5 rounded bg-slate-200 text-slate-800">
-                  {op.perfil}
-                </span>
-              </button>
-            ))}
+  function inserirDigito(digito: string) {
+    if (carregando || !selecionado) return;
+    setErro("");
+    setPin((atual) => atual.length < 8 ? atual + digito : atual);
+  }
+
+  function apagarUltimoDigito() {
+    if (carregando || !selecionado) return;
+    setErro("");
+    setPin((atual) => atual.slice(0, -1));
+  }
+
+  function limparPin() {
+    if (carregando || !selecionado) return;
+    setErro("");
+    setPin("");
+  }
+
+  return (
+    <main className="pagina-login">
+      <div className="fundo-login" aria-hidden="true">
+        {imagemAtual !== null && (
+          <>
+            {imagemAnterior !== null && (
+              <div
+                className="imagem-fundo-login"
+                style={{ backgroundImage: `url("${imagensLogin[imagemAnterior]}")` }}
+              />
+            )}
+            <div
+              className="imagem-fundo-login ativa"
+              style={{ backgroundImage: `url("${imagensLogin[imagemAtual]}")` }}
+            />
+          </>
+        )}
+      </div>
+      <section className="acesso-login" aria-labelledby="titulo-login">
+        <div className="marca-login">
+          <div className="logo-chef-moldura">
+            <Image
+              className="logo-chef-login"
+              src="/logo-chef-login.jpg"
+              alt="Logo Restaurante do Chef"
+              fill
+              sizes="160px"
+              priority
+            />
+          </div>
+          <div className="texto-marca-login">
+            <h1 id="titulo-login">Sistema PDV &amp; Caixa</h1>
+            <p className="instrucao-login">
+              Selecione sua função e informe o PIN.
+            </p>
           </div>
         </div>
 
-        <form onSubmit={confirmarAcesso} className="flex flex-col justify-between space-y-3">
-          <div>
-            <label className="block text-xs font-bold text-slate-600 mb-1 text-center">
-              PIN Pessoal
-            </label>
-            <input
-              type="password"
-              inputMode="numeric"
-              autoComplete="new-password"
-              value={pin}
-              onChange={(e) => setPin(e.target.value)}
-              placeholder="Digite o PIN"
-              className="w-full border-2 border-slate-300 rounded-xl py-2.5 text-center text-2xl font-black tracking-widest bg-slate-50"
-            />
-          </div>
+        <div className="operadores-login" role="group" aria-label="Selecione sua função">
+          {operadores.map((operador) => (
+            <button
+              disabled={carregando}
+              type="button"
+              key={operador.id}
+              className={selecionadoId === operador.id ? "selecionado" : ""}
+              aria-pressed={selecionadoId === operador.id}
+              onClick={() => {
+                setSelecionadoId(operador.id);
+                setPin("");
+                setErro("");
+              }}
+            >
+              <span>{nomesFuncoes[operador.perfil]}</span>
+            </button>
+          ))}
+        </div>
 
-          <div className="grid grid-cols-3 gap-2">
-            {TECLAS.map((tecla) => (
+        {operadores.length === 0 && !erro && (
+          <p className="instrucao-login">Nenhum operador disponível.</p>
+        )}
+
+        <form onSubmit={confirmarAcesso}>
+          <label htmlFor="pin-operador">PIN pessoal</label>
+          <input
+            id="pin-operador"
+            ref={campoPinRef}
+            className="pin-login"
+            disabled={carregando || !selecionado}
+            type="password"
+            inputMode="numeric"
+            autoComplete="off"
+            maxLength={8}
+            value={pin}
+            onChange={(evento) => {
+              setErro("");
+              setPin(evento.target.value.replace(/\D/g, "").slice(0, 8));
+            }}
+            placeholder="Digite seu PIN"
+          />
+          <div className="teclado-login" role="group" aria-label="Teclado numérico do PIN">
+            {["1", "2", "3", "4", "5", "6", "7", "8", "9"].map((digito) => (
               <button
-                key={tecla}
+                key={digito}
                 type="button"
-                onClick={() => pressionarTecla(tecla)}
-                className={`py-2.5 rounded-xl font-extrabold text-sm border cursor-pointer ${
-                  tecla === "Limpar" || tecla === "Apagar"
-                    ? "bg-amber-50 border-amber-300 text-amber-900 text-xs"
-                    : "bg-slate-100 hover:bg-slate-200 border-slate-300 text-slate-900"
-                }`}
+                disabled={carregando || !selecionado}
+                onClick={() => inserirDigito(digito)}
               >
-                {tecla}
+                {digito}
               </button>
             ))}
+            <button
+              className="tecla-auxiliar"
+              type="button"
+              aria-label="Limpar PIN"
+              disabled={carregando || !selecionado}
+              onClick={limparPin}
+            >
+              Limpar
+            </button>
+            <button
+              type="button"
+              disabled={carregando || !selecionado}
+              onClick={() => inserirDigito("0")}
+            >
+              0
+            </button>
+            <button
+              className="tecla-auxiliar"
+              type="button"
+              aria-label="Apagar último dígito"
+              disabled={carregando || !selecionado}
+              onClick={apagarUltimoDigito}
+            >
+              Apagar
+            </button>
           </div>
-
-          {erro && (
-            <p className="bg-red-50 text-red-700 text-xs font-bold p-2 rounded-lg text-center">
-              {erro}
-            </p>
-          )}
-
+          {erro && <p role="alert" className="erro-login">{erro}</p>}
           <button
+            className="entrar-login"
             type="submit"
-            disabled={carregando}
-            className="w-full bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white font-extrabold py-3 rounded-xl text-base cursor-pointer"
+            disabled={carregando || !selecionado}
           >
-            {carregando ? "Validando..." : "Entrar no Sistema"}
+            <span>{carregando ? "Verificando…" : "Entrar"}</span>
+            <ArrowRight size={19} />
           </button>
         </form>
-      </div>
-    </div>
+      </section>
+    </main>
   );
 }

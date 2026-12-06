@@ -15,8 +15,14 @@ export class Produto {
     if (!dados.nome || dados.nome.trim().length < 2) {
       throw new Error("O nome do produto deve ter pelo menos 2 caracteres.");
     }
-    if (!Number.isInteger(dados.precoCentavos) || dados.precoCentavos <= 0) {
-      throw new Error("O preço do produto deve ser um valor inteiro positivo em centavos.");
+    if (
+      !Number.isSafeInteger(dados.precoCentavos) ||
+      dados.precoCentavos <= 0 ||
+      dados.precoCentavos > 2147483647
+    ) {
+      throw new Error(
+        "O preço do produto deve ser um valor inteiro positivo em centavos.",
+      );
     }
 
     this.id = dados.id;

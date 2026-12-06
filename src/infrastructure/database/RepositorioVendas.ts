@@ -2,15 +2,17 @@ import type { DadosVenda, RepositorioVendasPort, ResultadoVenda } from "@/applic
 import { conferirPagamento } from "@/domain/services/ConferenciaPagamento";
 import { ErroRegra } from "@/domain/services/ErroRegra";
 import { validarInteiro, validarTexto } from "@/domain/services/Validacao";
-import { exigirSessao, resumir } from "@/infrastructure/security/sessao";
+import { exigirSessao, resumir, type SessaoOperador } from "@/infrastructure/security/sessao";
 import { gerarCodigoDiario, obterTurnoAberto, registrarEventoComanda, validarMesa } from "./comandas";
 import { transacaoOperacional } from "./transacao";
 
 export class RepositorioVendas implements RepositorioVendasPort {
+  constructor(private readonly identificar: () => Promise<SessaoOperador> = () => exigirSessao(["CAIXA", "GERENTE"]),
+    private readonly transacionar: typeof transacaoOperacional = transacaoOperacional) {}
   async registrar(dados: DadosVenda): Promise<ResultadoVenda> {
-    const operador = await exigirSessao(["CAIXA", "GERENTE"]);
-    const resumoOperacao = resumir(JSON.stringify(dados));
-    return transacaoOperacional(async (transacao) => {
+    const operador = await this.identificar();
+    const resumoOperacao = resumir(JSON.stringify({ operadorId: operador.id, dados }));
+    return this.transacionar(async (transacao) => {
       const anterior = await transacao.orm.public.Comanda.where({ chaveOperacao: dados.chaveOperacao }).first();
       if (anterior) {
         if (anterior.resumoOperacao !== resumoOperacao) throw new ErroRegra("Esta operação já foi utilizada com outros valores.");
@@ -32,7 +34,7 @@ export class RepositorioVendas implements RepositorioVendasPort {
         if (itens.some(item => !item.entregue)) throw new ErroRegra("Há itens pendentes. Registre a entrega ou cancele com autorização antes de fechar.");
         total = itens.reduce((soma, item) => soma + item.subtotalCentavos, 0);
       } else {
-        validarTexto(dados.numeroComandaPapel, "Nº da Comanda de Papel", 50);
+        if (!dados.vendaBalcao) validarTexto(dados.numeroComandaPapel, "Nº da Comanda de Papel", 50);
         if (dados.comandaSalaoId) throw new ErroRegra("Comanda do salão não pertence ao modo papel.");
         for (const item of dados.itens) {
           const produto = await transacao.orm.public.Produto.where({ id: item.produtoId, ativo: true, disponivel: true }).first();
@@ -56,8 +58,8 @@ export class RepositorioVendas implements RepositorioVendasPort {
       if (!comanda) {
         const mesaId = await validarMesa(transacao, dados.numeroMesa);
         comanda = await transacao.orm.public.Comanda.create({ codigoDiario: await gerarCodigoDiario(transacao),
-          numeroComandaPapel: dados.numeroComandaPapel!.trim(), mesaId, turnoId: turno.id, criadoPorId: operador.id,
-          nomeResponsavel: mesaId ? "Mesa " + dados.numeroMesa : "Comanda #" + dados.numeroComandaPapel!.trim(),
+          numeroComandaPapel: dados.vendaBalcao ? null : dados.numeroComandaPapel!.trim(), mesaId, turnoId: turno.id, criadoPorId: operador.id,
+          nomeResponsavel: dados.vendaBalcao ? "Venda de balcão" : mesaId ? "Mesa " + dados.numeroMesa : "Comanda #" + dados.numeroComandaPapel!.trim(),
           status: "ABERTA", valorTotalCentavos: total });
         for (const item of itensPapel) await transacao.orm.public.ItemComanda.create({ ...item, comandaId: comanda.id });
       }
@@ -71,7 +73,7 @@ export class RepositorioVendas implements RepositorioVendasPort {
       }
       await transacao.orm.public.Comanda.where({ id: comanda.id }).update({ status: "FECHADA", fechadaEm: new Date(),
         valorTotalCentavos: total, chaveOperacao: dados.chaveOperacao, resumoOperacao, trocoCentavos: 0, versao: comanda.versao + 1 });
-      await registrarEventoComanda(transacao, operador.id, "FECHAMENTO_VENDA", { comandaId: comanda.id, codigo: comanda.codigoDiario, totalCentavos: total, confirmacao: "MANUAL" });
+      await registrarEventoComanda(transacao, operador.id, "FECHAMENTO_VENDA", { comandaId: comanda.id, codigo: comanda.codigoDiario, totalCentavos: total, vendaBalcao: dados.vendaBalcao === true, confirmacao: "MANUAL" });
       return { sucesso: true, comandaId: comanda.id, codigoDiario: comanda.codigoDiario, trocoCentavos: 0 };
     });
   }

@@ -10,6 +10,7 @@ export const resumir = (valor: string) => createHash("sha256").update(valor).dig
 
 export async function criarSessao(usuario: SessaoOperador & { pinHash: string }) {
   await revogarSessao();
+  await db.orm.public.SessaoAcesso.where(sessao => sessao.expiraEm.lt(new Date())).deleteAll();
   const token = randomBytes(32).toString("hex");
   const expiraEm = new Date(Date.now() + 12 * 60 * 60 * 1000);
   await db.orm.public.SessaoAcesso.create({ tokenHash: resumir(token), usuarioId: usuario.id,
