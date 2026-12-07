@@ -48,3 +48,5 @@ dist/
 /.dados/
 *.dump
 !.env.example
+
+dist-instalador/

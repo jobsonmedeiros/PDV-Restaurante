@@ -2,9 +2,10 @@
   "name": "restaurante",
   "version": "0.1.0",
   "private": true,
+  "main": "electron/main.js",
   "scripts": {
     "dev": "next dev",
-    "build": "next build",
+    "build": "next build --webpack",
     "start": "next start",
     "lint": "eslint src scripts next.config.ts prisma.config.ts",
     "postinstall": "prisma skills sync || exit 0",
@@ -17,7 +18,8 @@
     "configurar": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/configurar-operadores.ps1",
     "test:http": "node --import ./scripts/registrar-typescript.mjs scripts/testar-http.ts",
     "banco:simular-limpeza": "node scripts/limpar-dados-teste.mjs --simular",
-    "test:limpeza": "node --test scripts/lib/limpeza-dados-teste.test.mjs"
+    "test:limpeza": "node --test scripts/lib/limpeza-dados-teste.test.mjs",
+    "electron:build": "npm run build && electron-builder --win"
   },
   "dependencies": {
     "@prisma/client": "^7.10.1",
@@ -33,12 +35,15 @@
     "swr": "^2.5.1"
   },
   "devDependencies": {
+    "@tailwindcss/postcss": "^4.3.3",
     "@tailwindcss/turbopack": "4.3.3",
     "@types/bcryptjs": "^2.4.6",
     "@types/node": "^20",
     "@types/pg": "^8.23.1",
     "@types/react": "^19",
     "@types/react-dom": "^19",
+    "electron": "45.6.1",
+    "electron-builder": "26.18.0",
     "eslint": "^9",
     "eslint-config-next": "16.4.6",
     "tailwindcss": "4.3.3",

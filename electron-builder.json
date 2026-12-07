@@ -1,0 +1,53 @@
+{
+  "appId": "br.com.restaurantebessa.pdv",
+  "productName": "PDV Restaurante Bessa",
+  "directories": {
+    "output": "dist-instalador"
+  },
+  "files": [
+    "electron/main.js",
+    "package.json"
+  ],
+  "extraResources": [
+    {
+      "from": ".next/standalone",
+      "to": "standalone"
+    },
+    {
+      "from": ".next/standalone/node_modules",
+      "to": "standalone/node_modules"
+    },
+    {
+      "from": ".next/static",
+      "to": "standalone/.next/static"
+    },
+    {
+      "from": "public",
+      "to": "standalone/public"
+    },
+    {
+      "from": "src/prisma",
+      "to": "standalone/src/prisma"
+    },
+    {
+      "from": ".env.example",
+      "to": "config/.env.example"
+    }
+  ],
+  "win": {
+    "target": [
+      {
+        "target": "nsis",
+        "arch": [
+          "x64"
+        ]
+      }
+    ]
+  },
+  "nsis": {
+    "oneClick": false,
+    "allowToChangeInstallationDirectory": true,
+    "createDesktopShortcut": true,
+    "shortcutName": "PDV Restaurante Bessa"
+  }
+}
