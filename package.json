@@ -19,7 +19,7 @@
     "test:http": "node --import ./scripts/registrar-typescript.mjs scripts/testar-http.ts",
     "banco:simular-limpeza": "node scripts/limpar-dados-teste.mjs --simular",
     "test:limpeza": "node --test scripts/lib/limpeza-dados-teste.test.mjs",
-    "electron:build": "npm run build && electron-builder --win"
+    "electron:build": "npm run build && node --require ./scripts/compilar-nsis.cjs ./node_modules/electron-builder/cli.js --win"
   },
   "dependencies": {
     "@prisma/client": "^7.10.1",

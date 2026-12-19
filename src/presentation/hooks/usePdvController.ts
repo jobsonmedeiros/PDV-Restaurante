@@ -70,7 +70,7 @@ export function usePdvController() {
   const [produtos, setProdutos] = useState<Produto[]>([]);
 
   const [numeroComandaPapel, setNumeroComandaPapel] = useState("");
-  const [vendaBalcao, setVendaBalcao] = useState(false);
+  const [vendaBalcao, setVendaBalcao] = useState(true);
   const [mesaPapelSelecionada, setMesaPapelSelecionada] = useState<
     number | null
   >(null);
@@ -166,6 +166,9 @@ export function usePdvController() {
       if (cancelado) return;
       if (sessao && (sessao.perfil === "CAIXA" || sessao.perfil === "GERENTE")) {
         setOperadorLogado(sessao);
+        try {
+          setVendaBalcao(localStorage.getItem("pdv-tipo-nova-venda") !== "COMANDA_PAPEL");
+        } catch { /* Mantém venda de balcão se o armazenamento não estiver disponível. */ }
         const pendente = sessionStorage.getItem("pdv-venda-pendente");
         if (pendente) {
           try { vendaPendente.current = JSON.parse(pendente); setFinalizacaoIncerta(true); }
@@ -543,6 +546,9 @@ export function usePdvController() {
     alterarVendaBalcao: (balcao: boolean) => {
       if (!possuiPermissaoCaixa()) return;
       setVendaBalcao(balcao); setAvisoTela(null);
+      try {
+        localStorage.setItem("pdv-tipo-nova-venda", balcao ? "BALCAO" : "COMANDA_PAPEL");
+      } catch { /* A seleção continua válida durante este atendimento. */ }
     },
     setNumeroComandaPapel,
     mesaPapelSelecionada,

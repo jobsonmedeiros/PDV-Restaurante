@@ -57,7 +57,7 @@ O restaurante serve almoço regional self-service **sem balança** (cliente se s
 
 **RF15 — Gestão de Turno de Caixa:** Abrir turno com fundo inicial em dinheiro. Registrar reforço e sangria com motivo obrigatório (limitada ao saldo em espécie). Fechar turno com contagem física e conferência dos meios, exibindo sobra ou falta.
 
-**RF16 — Recibo Térmico e Devoluções:** Gerar recibo interno formatado para impressora térmica 58mm/80mm (`@media print` + `window.print()`), identificando o estabelecimento como **Restaurante do Chef - Comida Regional**, exibindo o código da venda e a sequência de notas (`Recebi`/`Devolvi`) e permitindo reimpressão. Exigir PIN de `GERENTE` e motivo para cancelar/devolver venda já paga.
+**RF16 — Recibo Térmico e Devoluções:** Gerar recibo interno formatado para impressora térmica 58mm/80mm (`@media print` + `window.print()`), identificando o estabelecimento como **Restaurante do Chef - Comida Regional** e exibindo CNPJ **70.683.559/0001-49**, endereço **Av. Pres. Nilo Peçanha, 692 - Bessa, João Pessoa - PB, 58035-200** e telefone **(83) 98184-1310**, além do código da venda e da sequência de notas (`Recebi`/`Devolvi`), e permitindo reimpressão. Exigir PIN de `GERENTE` e motivo para cancelar/devolver venda já paga.
 
 **RF17 — Relatórios Gerenciais:** Exibir resumo diário e por período com faturamento, quantidade de pedidos, ticket médio, totais por forma de pagamento, ranking de produtos e cancelamentos/devoluções.
 

@@ -19,6 +19,10 @@ export function ReciboTermico({ recibo, larguraMm }: ReciboTermicoProps) {
       <div className="text-center border-b border-dashed border-black pb-2 mb-2">
         <p className="font-bold text-sm">RESTAURANTE DO CHEF</p>
         <p className="text-[10px]">- COMIDA REGIONAL</p>
+        <p className="text-[10px]">CNPJ: 70.683.559/0001-49</p>
+        <p className="text-[10px]">Av. Pres. Nilo Peçanha, 692 - Bessa</p>
+        <p className="text-[10px]">João Pessoa - PB, 58035-200</p>
+        <p className="text-[10px]">Telefone: (83) 98184-1310</p>
         <p className="text-[10px]">COMPROVANTE INTERNO</p>
         <p className="text-[10px]">*** SEM VALOR FISCAL ***</p>
       </div>

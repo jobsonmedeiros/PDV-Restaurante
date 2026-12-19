@@ -1,4 +1,6 @@
 @import "tailwindcss";
+@source "../presentation";
+@source "../app";
 :root { --background:#f5f3ee; --foreground:#292d30; --verde:#806020; --verde-escuro:#171a1d; --terracota:#806020; --borda:#e2ddd2; --muted:#717171; --sucesso:#4f6d54; --erro:#a8442e; --alerta:#8a5a18; }
 @theme inline {
  --color-background:var(--background); --color-foreground:var(--foreground); --font-sans:"Segoe UI",Arial,sans-serif; --font-mono:Consolas,monospace;

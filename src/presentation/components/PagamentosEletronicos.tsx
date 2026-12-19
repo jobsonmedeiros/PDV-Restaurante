@@ -3,7 +3,7 @@ import { useRef, useState } from "react";
 import { usePaginacaoPorEspaco } from "@/presentation/hooks/usePaginacaoPorEspaco";
 import { PaginacaoCompacta } from "./PaginacaoCompacta";
 import type { Dispatch, SetStateAction } from "react";
-import { CreditCard, Check, X, Plus } from "lucide-react";
+import { CreditCard, Check, X, ArrowDownLeft } from "lucide-react";
 import { CalculadoraFinanceira, type FormaPagamentoEletronico, type RegistroPagamentoEletronico } from "@/domain/services/CalculadoraFinanceira";
 interface Propriedades { bloqueado: boolean; pagamentos: RegistroPagamentoEletronico[]; aoAlterar: Dispatch<SetStateAction<RegistroPagamentoEletronico[]>>; aoRegistrar: (forma: FormaPagamentoEletronico, valor: string) => boolean }
 function IconePix({ size = 18 }: { size?: number }) {
@@ -19,7 +19,7 @@ export function PagamentosEletronicos({ bloqueado, pagamentos, aoAlterar, aoRegi
   const paginacao = usePaginacaoPorEspaco(elemento, pagamentos.length, 44, false, true);
   return <section className="pagamentos-eletronicos"><div className="titulo-pagamento"><h3>Pix e cartões</h3><span>Confirmação manual</span></div>
     <div className="formas-pagamento">{formas.map(item => <button type="button" aria-pressed={forma === item.id} disabled={bloqueado} key={item.id} onClick={() => setForma(item.id)} className={forma === item.id ? "selecionada" : ""}><item.icone size={18} />{item.rotulo}</button>)}</div>
-    <div className="linha-campo"><label className="campo-moeda"><span>R$</span><input aria-label={"Valor em " + formas.find(item => item.id === forma)?.rotulo} inputMode="decimal" disabled={bloqueado} value={valor} placeholder="0,00" onChange={evento => setValor(evento.target.value)} /></label><button className="botao-suave" disabled={bloqueado} onClick={() => { if (aoRegistrar(forma, valor)) setValor(""); }}><Plus size={18} />Confirmar</button></div>
+    <div className="linha-campo"><label className="campo-moeda"><span>R$</span><input aria-label={"Valor em " + formas.find(item => item.id === forma)?.rotulo} inputMode="decimal" disabled={bloqueado} value={valor} placeholder="0,00" onChange={evento => setValor(evento.target.value)} /></label><button type="button" className="botao-suave" disabled={bloqueado} onClick={() => { if (aoRegistrar(forma, valor)) setValor(""); }}><ArrowDownLeft size={17} />Receber</button></div>
     <p className="instrucao-eletronica">Confira o recebimento na maquininha ou no app antes de confirmar.</p>
     <div className="lista-pagamentos-eletronicos" ref={elemento}>{pagamentos.slice(paginacao.inicio, paginacao.fim).map(pagamento => <div className="pagamento-confirmado" key={pagamento.id}><Check size={16} /><span>{formas.find(item => item.id === pagamento.forma)?.rotulo} confirmado</span><strong>{CalculadoraFinanceira.formatarMoedaBRL(pagamento.valorCentavos)}</strong><button disabled={bloqueado} aria-label="Remover pagamento" onClick={() => aoAlterar(lista => lista.filter(item => item.id !== pagamento.id))}><X size={16} /></button></div>)}</div>
     <PaginacaoCompacta {...paginacao} nome="pagamentos eletrônicos" />

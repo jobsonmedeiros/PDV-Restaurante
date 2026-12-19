@@ -1,4 +1,5 @@
-const { app, BrowserWindow, dialog } = require("electron");
+const { app, BrowserWindow, dialog, shell } = require("electron");
+const { verificarAntesDeAbrir } = require("./inicializacao.cjs");
 const { spawn, execFile } = require("child_process");
 const fs = require("fs");
 const path = require("path");
@@ -11,6 +12,7 @@ let janelaPrincipal = null;
 let processoServidor = null;
 let erroServidor = null;
 let encerramentoIniciado = false;
+let inicializando = true;
 
 function carregarVariaveisAmbiente() {
   const pastaConfiguracao = app.getPath("userData");
@@ -165,7 +167,7 @@ function encerrarServidor() {
 
 function criarJanela() {
   janelaPrincipal = new BrowserWindow({
-    title: "PDV Restaurante Bessa",
+    title: "PDV Restaurante do Chef",
     fullscreen: true,
     autoHideMenuBar: true,
     webPreferences: { nodeIntegration: false, contextIsolation: true },
@@ -174,14 +176,21 @@ function criarJanela() {
   janelaPrincipal.on("closed", () => { janelaPrincipal = null; });
 }
 
-app.setName("PDV Restaurante Bessa");
+app.setName("PDV Restaurante do Chef");
+// Conserva a configuração das instalações que usavam o nome anterior.
+const pastaConfiguracaoAnterior = path.join(app.getPath("appData"), "PDV Restaurante Bessa");
+if (!fs.existsSync(path.join(app.getPath("userData"), ".env")) && fs.existsSync(path.join(pastaConfiguracaoAnterior, ".env"))) {
+  app.setPath("userData", pastaConfiguracaoAnterior);
+}
 app.whenReady().then(async () => {
   try {
-    const variaveis = carregarVariaveisAmbiente();
+    const variaveis = await verificarAntesDeAbrir({ app, BrowserWindow, dialog, shell, carregarConfiguracao: carregarVariaveisAmbiente });
+    if (!variaveis) { app.quit(); return; }
     await verificarPortaLivre();
     iniciarServidor(variaveis);
     await aguardarServidorPronto();
     criarJanela();
+    inicializando = false;
   } catch (erro) {
     if (processoServidor) {
       try {
@@ -209,4 +218,4 @@ app.on("before-quit", evento => {
   });
 });
 
-app.on("window-all-closed", () => app.quit());
+app.on("window-all-closed", () => { if (!inicializando) app.quit(); });

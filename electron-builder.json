@@ -1,12 +1,18 @@
 {
   "appId": "br.com.restaurantebessa.pdv",
-  "productName": "PDV Restaurante Bessa",
+  "productName": "PDV Restaurante do Chef",
+  "asar": false,
+  "afterPack": "electron/verificar-pacote.cjs",
   "directories": {
-    "output": "dist-instalador"
+    "app": "electron",
+    "output": "dist-windows"
   },
   "files": [
-    "electron/main.js",
-    "package.json"
+    "main.js",
+    "inicializacao.cjs",
+    "verificar-ambiente.cjs",
+    "package.json",
+    "!node_modules{,/**/*}"
   ],
   "extraResources": [
     {
@@ -45,9 +51,10 @@
     ]
   },
   "nsis": {
+    "include": "electron/dependencias.nsh",
     "oneClick": false,
     "allowToChangeInstallationDirectory": true,
     "createDesktopShortcut": true,
-    "shortcutName": "PDV Restaurante Bessa"
+    "shortcutName": "PDV Restaurante do Chef"
   }
 }

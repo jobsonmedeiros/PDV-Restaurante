@@ -50,3 +50,5 @@ dist/
 !.env.example
 
 dist-instalador/
+dist-final/
+dist-windows/

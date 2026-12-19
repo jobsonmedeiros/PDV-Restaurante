@@ -15,7 +15,7 @@ export function EstruturaAplicacao({ children }: { children: React.ReactNode }) 
   const caminho = usePathname(); const router = useRouter();
   const [aviso, setAviso] = useState("");
   const [operador, setOperador] = useState<SessaoOperador | null>(null);
-  const simples = caminho === "/login" || caminho === "/" || caminho.includes("/recibo");
+  const simples = caminho === "/login" || caminho === "/";
   const cadastroAtivo = caminho === "/produtos" || caminho === "/operadores";
   useEffect(() => {
     if (!simples) obterSessaoAtualAction().then(setOperador).catch(() => setOperador(null));
