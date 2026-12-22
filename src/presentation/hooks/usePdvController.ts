@@ -27,6 +27,7 @@ import {
   salvarTotalMesasAction,
   finalizarVendaPdvAction,
 } from "@/actions/pagamentos";
+import { sincronizarNuvemSilenciosamente } from "@/presentation/services/sincronizarNuvemSilenciosamente";
 
 export type ModoOperacao = "COMANDA_PAPEL" | "PEDIDOS_SALAO";
 export type PerfilUsuario = "CAIXA" | "GERENTE" | "GARCOM" | "COZINHA" | "BUFE";
@@ -497,6 +498,7 @@ export function usePdvController() {
       if (dados.modoOperacao === "COMANDA_PAPEL") { setComandaPapel(new Comanda(0, "", null, "Comanda Papel")); setNumeroComandaPapel(""); setMesaPapelSelecionada(null); }
       setPagamentos([]); setMovimentacoesNotas([]); contextoPagamento.current = null;
       setAvisoTela({ tipo: "sucesso", texto: "Venda " + resultado.codigoDiario + " registrada com confirmação manual." });
+      void sincronizarNuvemSilenciosamente();
       router.push("/vendas/" + resultado.comandaId + "/recibo");
     } catch {
       setFinalizacaoIncerta(true);

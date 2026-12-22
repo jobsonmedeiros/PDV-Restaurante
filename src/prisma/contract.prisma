@@ -42,6 +42,12 @@ enum TipoEventoCedula {
   DEVOLVI
 }
 
+enum TipoMovimentacaoEstoque {
+  ENTRADA
+  SAIDA_VENDA
+  AJUSTE
+}
+
 model ConfiguracaoRestaurante {
   id           Int          @id @default(1)
   modoOperacao ModoOperacao @default(COMANDA_PAPEL)
@@ -115,7 +121,27 @@ model Produto {
   ativo         Boolean          @default(true)
   criadoEm      DateTime         @default(now())
   itensComanda  ItemComanda[]
+  controlarEstoque Boolean       @default(false)
+  estoqueAtual  Int              @default(0)
+  estoqueMinimo Int              @default(0)
+  descricaoEmbalagem String?
+  imagemUrl     String?
+  movimentacoesEstoque MovimentacaoEstoque[]
 }
+
+model MovimentacaoEstoque {
+  id            Uuid                    @id @onCreate(uuid())
+  produtoId     Int
+  produto       Produto                 @relation(fields: [produtoId], references: [id])
+  tipo          TipoMovimentacaoEstoque
+  quantidade    Int
+  variacaoEstoque Int?
+  observacao    String?
+  criadoEm      DateTime                @default(now())
+  sincronizado  Boolean                 @default(false)
+  sincronizadoEm DateTime?
+}
+
 model Comanda {
   id                 Int           @id @default(autoincrement())
   codigoDiario       String        @unique
@@ -135,6 +161,8 @@ model Comanda {
   chaveOperacao      String?       @unique
   resumoOperacao     String?
   trocoCentavos      Int           @default(0)
+  sincronizado       Boolean       @default(false)
+  sincronizadoEm     DateTime?
   itens              ItemComanda[]
   pagamentos         Pagamento[]
 }

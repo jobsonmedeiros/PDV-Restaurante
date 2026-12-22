@@ -36,6 +36,10 @@
       "model": "MovimentacaoCaixa",
       "namespace": "public"
     },
+    "MovimentacaoEstoque": {
+      "model": "MovimentacaoEstoque",
+      "namespace": "public"
+    },
     "Pagamento": {
       "model": "Pagamento",
       "namespace": "public"
@@ -187,6 +191,23 @@
                 "value": "DEVOLUCAO"
               }
             ]
+          },
+          "TipoMovimentacaoEstoque": {
+            "codecId": "pg/text@1",
+            "members": [
+              {
+                "name": "ENTRADA",
+                "value": "ENTRADA"
+              },
+              {
+                "name": "SAIDA_VENDA",
+                "value": "SAIDA_VENDA"
+              },
+              {
+                "name": "AJUSTE",
+                "value": "AJUSTE"
+              }
+            ]
           }
         },
         "models": {
@@ -333,6 +354,23 @@
                 "type": {
                   "codecId": "pg/text@1",
                   "kind": "scalar"
+                }
+              },
+              "sincronizado": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/bool@1",
+                  "kind": "scalar"
+                }
+              },
+              "sincronizadoEm": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 3
+                  }
                 }
               },
               "status": {
@@ -488,6 +526,12 @@
                 },
                 "resumoOperacao": {
                   "column": "resumoOperacao"
+                },
+                "sincronizado": {
+                  "column": "sincronizado"
+                },
+                "sincronizadoEm": {
+                  "column": "sincronizadoEm"
                 },
                 "status": {
                   "column": "status"
@@ -1159,6 +1203,136 @@
               "table": "MovimentacaoCaixa"
             }
           },
+          "MovimentacaoEstoque": {
+            "fields": {
+              "criadoEm": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 3
+                  }
+                }
+              },
+              "id": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/uuid@1",
+                  "kind": "scalar"
+                }
+              },
+              "observacao": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "produtoId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              },
+              "quantidade": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              },
+              "sincronizado": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/bool@1",
+                  "kind": "scalar"
+                }
+              },
+              "sincronizadoEm": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 3
+                  }
+                }
+              },
+              "tipo": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                },
+                "valueSet": {
+                  "entityKind": "enum",
+                  "entityName": "TipoMovimentacaoEstoque",
+                  "namespaceId": "public",
+                  "plane": "domain"
+                }
+              },
+              "variacaoEstoque": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              }
+            },
+            "relations": {
+              "produto": {
+                "cardinality": "N:1",
+                "nullable": false,
+                "on": {
+                  "localFields": [
+                    "produtoId"
+                  ],
+                  "targetFields": [
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "Produto",
+                  "namespace": "public"
+                }
+              }
+            },
+            "storage": {
+              "fields": {
+                "criadoEm": {
+                  "column": "criadoEm"
+                },
+                "id": {
+                  "column": "id"
+                },
+                "observacao": {
+                  "column": "observacao"
+                },
+                "produtoId": {
+                  "column": "produtoId"
+                },
+                "quantidade": {
+                  "column": "quantidade"
+                },
+                "sincronizado": {
+                  "column": "sincronizado"
+                },
+                "sincronizadoEm": {
+                  "column": "sincronizadoEm"
+                },
+                "tipo": {
+                  "column": "tipo"
+                },
+                "variacaoEstoque": {
+                  "column": "variacaoEstoque"
+                }
+              },
+              "namespaceId": "public",
+              "table": "MovimentacaoEstoque"
+            }
+          },
           "Pagamento": {
             "fields": {
               "comandaId": {
@@ -1320,6 +1494,13 @@
                   "kind": "scalar"
                 }
               },
+              "controlarEstoque": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/bool@1",
+                  "kind": "scalar"
+                }
+              },
               "criadoEm": {
                 "nullable": false,
                 "type": {
@@ -1330,6 +1511,13 @@
                   }
                 }
               },
+              "descricaoEmbalagem": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
               "disponivel": {
                 "nullable": false,
                 "type": {
@@ -1337,10 +1525,31 @@
                   "kind": "scalar"
                 }
               },
+              "estoqueAtual": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              },
+              "estoqueMinimo": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              },
               "id": {
                 "nullable": false,
                 "type": {
                   "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              },
+              "imagemUrl": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
                   "kind": "scalar"
                 }
               },
@@ -1390,6 +1599,21 @@
                   "model": "ItemComanda",
                   "namespace": "public"
                 }
+              },
+              "movimentacoesEstoque": {
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": [
+                    "id"
+                  ],
+                  "targetFields": [
+                    "produtoId"
+                  ]
+                },
+                "to": {
+                  "model": "MovimentacaoEstoque",
+                  "namespace": "public"
+                }
               }
             },
             "storage": {
@@ -1403,14 +1627,29 @@
                 "codigoRapido": {
                   "column": "codigoRapido"
                 },
+                "controlarEstoque": {
+                  "column": "controlarEstoque"
+                },
                 "criadoEm": {
                   "column": "criadoEm"
+                },
+                "descricaoEmbalagem": {
+                  "column": "descricaoEmbalagem"
                 },
                 "disponivel": {
                   "column": "disponivel"
                 },
+                "estoqueAtual": {
+                  "column": "estoqueAtual"
+                },
+                "estoqueMinimo": {
+                  "column": "estoqueMinimo"
+                },
                 "id": {
                   "column": "id"
+                },
+                "imagemUrl": {
+                  "column": "imagemUrl"
                 },
                 "nome": {
                   "column": "nome"
@@ -2023,6 +2262,23 @@
                   "codecId": "pg/text@1",
                   "dataType": "pg/text",
                   "nullable": true
+                },
+                "sincronizado": {
+                  "codecId": "pg/bool@1",
+                  "dataType": "pg/bool",
+                  "default": {
+                    "kind": "literal",
+                    "value": false
+                  },
+                  "nullable": false
+                },
+                "sincronizadoEm": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "dataType": "pg/timestamptz",
+                  "nullable": true,
+                  "typeParams": {
+                    "precision": 3
+                  }
                 },
                 "status": {
                   "codecId": "pg/text@1",
@@ -2806,6 +3062,119 @@
               },
               "uniques": []
             },
+            "MovimentacaoEstoque": {
+              "checks": [
+                {
+                  "expression": "\"tipo\" IN ('ENTRADA', 'SAIDA_VENDA', 'AJUSTE')",
+                  "name": "MovimentacaoEstoque_tipo_check_77f14c3c",
+                  "prefix": "MovimentacaoEstoque_tipo_check"
+                }
+              ],
+              "columns": {
+                "criadoEm": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "dataType": "pg/timestamptz",
+                  "default": {
+                    "expression": "now()",
+                    "kind": "function"
+                  },
+                  "nullable": false,
+                  "typeParams": {
+                    "precision": 3
+                  }
+                },
+                "id": {
+                  "codecId": "pg/uuid@1",
+                  "dataType": "pg/uuid",
+                  "nullable": false
+                },
+                "observacao": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": true
+                },
+                "produtoId": {
+                  "codecId": "pg/int4@1",
+                  "dataType": "pg/int4",
+                  "nullable": false
+                },
+                "quantidade": {
+                  "codecId": "pg/int4@1",
+                  "dataType": "pg/int4",
+                  "nullable": false
+                },
+                "sincronizado": {
+                  "codecId": "pg/bool@1",
+                  "dataType": "pg/bool",
+                  "default": {
+                    "kind": "literal",
+                    "value": false
+                  },
+                  "nullable": false
+                },
+                "sincronizadoEm": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "dataType": "pg/timestamptz",
+                  "nullable": true,
+                  "typeParams": {
+                    "precision": 3
+                  }
+                },
+                "tipo": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": false,
+                  "valueSet": {
+                    "entityKind": "valueSet",
+                    "entityName": "TipoMovimentacaoEstoque",
+                    "namespaceId": "public",
+                    "plane": "storage"
+                  }
+                },
+                "variacaoEstoque": {
+                  "codecId": "pg/int4@1",
+                  "dataType": "pg/int4",
+                  "nullable": true
+                }
+              },
+              "foreignKeys": [
+                {
+                  "index": {
+                    "name": "MovimentacaoEstoque_produtoId_idx_eb62fdb9"
+                  },
+                  "source": {
+                    "columns": [
+                      "produtoId"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "MovimentacaoEstoque"
+                  },
+                  "target": {
+                    "columns": [
+                      "id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "Produto"
+                  }
+                }
+              ],
+              "indexes": [
+                {
+                  "columns": [
+                    "produtoId"
+                  ],
+                  "name": "MovimentacaoEstoque_produtoId_idx_eb62fdb9",
+                  "prefix": "MovimentacaoEstoque_produtoId_idx",
+                  "unique": false
+                }
+              ],
+              "primaryKey": {
+                "columns": [
+                  "id"
+                ]
+              },
+              "uniques": []
+            },
             "Pagamento": {
               "checks": [
                 {
@@ -2958,6 +3327,15 @@
                   "dataType": "pg/text",
                   "nullable": true
                 },
+                "controlarEstoque": {
+                  "codecId": "pg/bool@1",
+                  "dataType": "pg/bool",
+                  "default": {
+                    "kind": "literal",
+                    "value": false
+                  },
+                  "nullable": false
+                },
                 "criadoEm": {
                   "codecId": "pg/timestamptz-date@1",
                   "dataType": "pg/timestamptz",
@@ -2970,12 +3348,35 @@
                     "precision": 3
                   }
                 },
+                "descricaoEmbalagem": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": true
+                },
                 "disponivel": {
                   "codecId": "pg/bool@1",
                   "dataType": "pg/bool",
                   "default": {
                     "kind": "literal",
                     "value": true
+                  },
+                  "nullable": false
+                },
+                "estoqueAtual": {
+                  "codecId": "pg/int4@1",
+                  "dataType": "pg/int4",
+                  "default": {
+                    "kind": "literal",
+                    "value": 0
+                  },
+                  "nullable": false
+                },
+                "estoqueMinimo": {
+                  "codecId": "pg/int4@1",
+                  "dataType": "pg/int4",
+                  "default": {
+                    "kind": "literal",
+                    "value": 0
                   },
                   "nullable": false
                 },
@@ -2987,6 +3388,11 @@
                     "kind": "function"
                   },
                   "nullable": false
+                },
+                "imagemUrl": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": true
                 },
                 "nome": {
                   "codecId": "pg/text@1",
@@ -3400,6 +3806,14 @@
                 "SANGRIA",
                 "DEVOLUCAO"
               ]
+            },
+            "TipoMovimentacaoEstoque": {
+              "kind": "valueSet",
+              "values": [
+                "ENTRADA",
+                "SAIDA_VENDA",
+                "AJUSTE"
+              ]
             }
           }
         },
@@ -3407,10 +3821,10 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "d2b8b96a78504b574255554d2d3b69dd3ee73e53b164b7e10155e4de0fa89a20"
+    "storageHash": "91c1bb5989c29494f35febcf8fc75e7d8d4a3b7c5730cca2a9833aa0fff3841d"
   },
   "execution": {
-    "executionHash": "717c3e9067de72b4bcc7c5c93d7e67bfe0007a85a37da0a54287eca3f9cb8704",
+    "executionHash": "3cd44e9e0cd26dc4d1aa9aca6b8c8a4d11d51f792faf837c23abd208dda7f29f",
     "mutations": {
       "defaults": [
         {
@@ -3431,6 +3845,17 @@
           "ref": {
             "entry": "ConfiguracaoRestaurante",
             "field": "atualizadoEm",
+            "namespace": "public"
+          }
+        },
+        {
+          "onCreate": {
+            "id": "uuidv4",
+            "kind": "generator"
+          },
+          "ref": {
+            "entry": "MovimentacaoEstoque",
+            "field": "id",
             "namespace": "public"
           }
         }

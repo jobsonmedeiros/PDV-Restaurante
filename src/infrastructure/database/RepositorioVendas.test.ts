@@ -30,9 +30,16 @@ test("PostgreSQL: preço oficial, repetição segura, histórico, pendências e 
       await assert.rejects(() => caso.executar({ ...dados, numeroMesa: 99999 }), /Mesa/);
       await assert.rejects(() => caso.executar({ ...dados, pagamentosEletronicos: [] }), /incompleto/);
       assert.equal((await transacao.orm.public.Comanda.where({ criadoPorId: usuario.id }).all()).length, antes.length);
+      await transacao.orm.public.Produto.where({ id: produto.id }).update({ controlarEstoque: true, estoqueAtual: 0 });
       const primeira = await caso.executar(dados);
       const repetida = await caso.executar(dados);
       assert.equal(primeira.comandaId, repetida.comandaId);
+      assert.equal((await transacao.orm.public.Produto.where({ id: produto.id }).first())?.estoqueAtual, -1);
+      const saidas = await transacao.orm.public.MovimentacaoEstoque
+        .where({ produtoId: produto.id, tipo: "SAIDA_VENDA" }).all();
+      assert.equal(saidas.length, 1);
+      assert.equal(saidas[0].quantidade, 1);
+      assert.equal(saidas[0].sincronizado, false);
       assert.match(primeira.codigoDiario, /^S\d{6}-\d{4}$/);
       assert.equal((await transacao.orm.public.Pagamento.where({ comandaId: primeira.comandaId }).all()).length, 1);
       await assert.rejects(() => caso.executar({ ...dados, numeroComandaPapel: "OUTRA" }), /já foi utilizada/);

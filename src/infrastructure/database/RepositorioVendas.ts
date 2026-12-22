@@ -4,6 +4,7 @@ import { ErroRegra } from "@/domain/services/ErroRegra";
 import { validarInteiro, validarTexto } from "@/domain/services/Validacao";
 import { exigirSessao, resumir, type SessaoOperador } from "@/infrastructure/security/sessao";
 import { gerarCodigoDiario, obterTurnoAberto, registrarEventoComanda, validarMesa } from "./comandas";
+import { registrarMovimentacaoEstoque } from "./movimentacoesEstoque";
 import { transacaoOperacional } from "./transacao";
 
 export class RepositorioVendas implements RepositorioVendasPort {
@@ -23,6 +24,7 @@ export class RepositorioVendas implements RepositorioVendasPort {
       const turno = await obterTurnoAberto(transacao);
       let comanda = dados.comandaSalaoId ? await transacao.orm.public.Comanda.where({ id: dados.comandaSalaoId }).first() : null;
       const itensPapel = [];
+      let itensVendidos: Array<{ produtoId: number; quantidade: number }> = [];
       let total = 0;
       if (configuracao!.modoOperacao === "PEDIDOS_SALAO") {
         if (!comanda || comanda.status !== "ABERTA" || comanda.turnoId !== turno.id) throw new ErroRegra("Comanda indisponível ou já encerrada.");
@@ -32,10 +34,12 @@ export class RepositorioVendas implements RepositorioVendasPort {
         const itens = await transacao.orm.public.ItemComanda.where({ comandaId: comanda.id, cancelado: false }).all();
         if (!itens.length) throw new ErroRegra("A comanda não possui itens.");
         if (itens.some(item => !item.entregue)) throw new ErroRegra("Há itens pendentes. Registre a entrega ou cancele com autorização antes de fechar.");
+        itensVendidos = itens.map(item => ({ produtoId: item.produtoId, quantidade: item.quantidade }));
         total = itens.reduce((soma, item) => soma + item.subtotalCentavos, 0);
       } else {
         if (!dados.vendaBalcao) validarTexto(dados.numeroComandaPapel, "Nº da Comanda de Papel", 50);
         if (dados.comandaSalaoId) throw new ErroRegra("Comanda do salão não pertence ao modo papel.");
+        itensVendidos = dados.itens;
         for (const item of dados.itens) {
           const produto = await transacao.orm.public.Produto.where({ id: item.produtoId, ativo: true, disponivel: true }).first();
           if (!produto) throw new ErroRegra("Um produto ficou indisponível. Confira o catálogo.");
@@ -70,6 +74,15 @@ export class RepositorioVendas implements RepositorioVendasPort {
           forma: "DINHEIRO", valorCentavos: conferencia.dinheiroCentavos, confirmadoManualmente: true });
         for (const nota of dados.movimentacoesNotas) await transacao.orm.public.EventoCedula.create({
           pagamentoId: dinheiro.id, tipo: nota.tipo, valorCentavos: nota.valorCentavos });
+      }
+      for (const item of itensVendidos) {
+        await registrarMovimentacaoEstoque(transacao, {
+          produtoId: item.produtoId,
+          tipo: "SAIDA_VENDA",
+          quantidade: item.quantidade,
+          variacaoEstoque: -item.quantidade,
+          somenteProdutosControlados: true,
+        });
       }
       await transacao.orm.public.Comanda.where({ id: comanda.id }).update({ status: "FECHADA", fechadaEm: new Date(),
         valorTotalCentavos: total, chaveOperacao: dados.chaveOperacao, resumoOperacao, trocoCentavos: 0, versao: comanda.versao + 1 });

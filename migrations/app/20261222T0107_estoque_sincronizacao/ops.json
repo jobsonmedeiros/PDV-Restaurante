@@ -1,0 +1,611 @@
+[
+  {
+    "id": "table.MovimentacaoEstoque",
+    "label": "Create table \"MovimentacaoEstoque\"",
+    "summary": "Creates table \"MovimentacaoEstoque\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "MovimentacaoEstoque"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"MovimentacaoEstoque\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"MovimentacaoEstoque\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"MovimentacaoEstoque\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"MovimentacaoEstoque\"",
+        "sql": "CREATE TABLE \"public\".\"MovimentacaoEstoque\" (\n  \"criadoEm\" timestamptz(3) DEFAULT (now()) NOT NULL,\n  \"id\" uuid NOT NULL,\n  \"observacao\" text,\n  \"produtoId\" int4 NOT NULL,\n  \"quantidade\" int4 NOT NULL,\n  \"sincronizado\" bool DEFAULT false NOT NULL,\n  \"sincronizadoEm\" timestamptz(3),\n  \"tipo\" text NOT NULL,\n  PRIMARY KEY (\"id\"),\n  CONSTRAINT \"MovimentacaoEstoque_tipo_check_77f14c3c\" CHECK (\"tipo\" IN ('ENTRADA', 'SAIDA_VENDA', 'AJUSTE'))\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"MovimentacaoEstoque\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"public\".\"MovimentacaoEstoque\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"MovimentacaoEstoque\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "column.public.Comanda.sincronizado",
+    "label": "Add column \"sincronizado\" to \"Comanda\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "sincronizado",
+        "table": "Comanda"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"sincronizado\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "Comanda",
+          "sincronizado"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"sincronizado\" on \"Comanda\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"sincronizado\"",
+        "sql": "ALTER TABLE \"public\".\"Comanda\" ADD COLUMN \"sincronizado\" bool DEFAULT false NOT NULL"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"sincronizado\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "Comanda",
+          "sincronizado"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"sincronizado\" on \"Comanda\""
+        }
+      },
+      {
+        "description": "verify column \"sincronizado\" has type \"boolean\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "Comanda",
+          "sincronizado",
+          "boolean"
+        ]
+      },
+      {
+        "description": "verify column \"sincronizado\" is NOT NULL",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3 AND \"is_nullable\" = $4)) AS \"result\"",
+        "params": [
+          "public",
+          "Comanda",
+          "sincronizado",
+          "NO"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "column.public.Comanda.sincronizadoEm",
+    "label": "Add column \"sincronizadoEm\" to \"Comanda\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "sincronizadoEm",
+        "table": "Comanda"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"sincronizadoEm\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "Comanda",
+          "sincronizadoEm"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"sincronizadoEm\" on \"Comanda\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"sincronizadoEm\"",
+        "sql": "ALTER TABLE \"public\".\"Comanda\" ADD COLUMN \"sincronizadoEm\" timestamptz(3)"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"sincronizadoEm\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "Comanda",
+          "sincronizadoEm"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"sincronizadoEm\" on \"Comanda\""
+        }
+      },
+      {
+        "description": "verify column \"sincronizadoEm\" has type \"timestamp(3) with time zone\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "Comanda",
+          "sincronizadoEm",
+          "timestamp(3) with time zone"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "column.public.Produto.controlarEstoque",
+    "label": "Add column \"controlarEstoque\" to \"Produto\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "controlarEstoque",
+        "table": "Produto"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"controlarEstoque\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "Produto",
+          "controlarEstoque"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"controlarEstoque\" on \"Produto\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"controlarEstoque\"",
+        "sql": "ALTER TABLE \"public\".\"Produto\" ADD COLUMN \"controlarEstoque\" bool DEFAULT false NOT NULL"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"controlarEstoque\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "Produto",
+          "controlarEstoque"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"controlarEstoque\" on \"Produto\""
+        }
+      },
+      {
+        "description": "verify column \"controlarEstoque\" has type \"boolean\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "Produto",
+          "controlarEstoque",
+          "boolean"
+        ]
+      },
+      {
+        "description": "verify column \"controlarEstoque\" is NOT NULL",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3 AND \"is_nullable\" = $4)) AS \"result\"",
+        "params": [
+          "public",
+          "Produto",
+          "controlarEstoque",
+          "NO"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "column.public.Produto.descricaoEmbalagem",
+    "label": "Add column \"descricaoEmbalagem\" to \"Produto\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "descricaoEmbalagem",
+        "table": "Produto"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"descricaoEmbalagem\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "Produto",
+          "descricaoEmbalagem"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"descricaoEmbalagem\" on \"Produto\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"descricaoEmbalagem\"",
+        "sql": "ALTER TABLE \"public\".\"Produto\" ADD COLUMN \"descricaoEmbalagem\" text"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"descricaoEmbalagem\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "Produto",
+          "descricaoEmbalagem"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"descricaoEmbalagem\" on \"Produto\""
+        }
+      },
+      {
+        "description": "verify column \"descricaoEmbalagem\" has type \"text\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "Produto",
+          "descricaoEmbalagem",
+          "text"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "column.public.Produto.estoqueAtual",
+    "label": "Add column \"estoqueAtual\" to \"Produto\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "estoqueAtual",
+        "table": "Produto"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"estoqueAtual\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "Produto",
+          "estoqueAtual"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"estoqueAtual\" on \"Produto\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"estoqueAtual\"",
+        "sql": "ALTER TABLE \"public\".\"Produto\" ADD COLUMN \"estoqueAtual\" int4 DEFAULT 0 NOT NULL"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"estoqueAtual\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "Produto",
+          "estoqueAtual"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"estoqueAtual\" on \"Produto\""
+        }
+      },
+      {
+        "description": "verify column \"estoqueAtual\" has type \"integer\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "Produto",
+          "estoqueAtual",
+          "integer"
+        ]
+      },
+      {
+        "description": "verify column \"estoqueAtual\" is NOT NULL",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3 AND \"is_nullable\" = $4)) AS \"result\"",
+        "params": [
+          "public",
+          "Produto",
+          "estoqueAtual",
+          "NO"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "column.public.Produto.estoqueMinimo",
+    "label": "Add column \"estoqueMinimo\" to \"Produto\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "estoqueMinimo",
+        "table": "Produto"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"estoqueMinimo\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "Produto",
+          "estoqueMinimo"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"estoqueMinimo\" on \"Produto\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"estoqueMinimo\"",
+        "sql": "ALTER TABLE \"public\".\"Produto\" ADD COLUMN \"estoqueMinimo\" int4 DEFAULT 0 NOT NULL"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"estoqueMinimo\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "Produto",
+          "estoqueMinimo"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"estoqueMinimo\" on \"Produto\""
+        }
+      },
+      {
+        "description": "verify column \"estoqueMinimo\" has type \"integer\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "Produto",
+          "estoqueMinimo",
+          "integer"
+        ]
+      },
+      {
+        "description": "verify column \"estoqueMinimo\" is NOT NULL",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3 AND \"is_nullable\" = $4)) AS \"result\"",
+        "params": [
+          "public",
+          "Produto",
+          "estoqueMinimo",
+          "NO"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "column.public.Produto.imagemUrl",
+    "label": "Add column \"imagemUrl\" to \"Produto\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "imagemUrl",
+        "table": "Produto"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"imagemUrl\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "Produto",
+          "imagemUrl"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"imagemUrl\" on \"Produto\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"imagemUrl\"",
+        "sql": "ALTER TABLE \"public\".\"Produto\" ADD COLUMN \"imagemUrl\" text"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"imagemUrl\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "Produto",
+          "imagemUrl"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"imagemUrl\" on \"Produto\""
+        }
+      },
+      {
+        "description": "verify column \"imagemUrl\" has type \"text\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "Produto",
+          "imagemUrl",
+          "text"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.MovimentacaoEstoque.MovimentacaoEstoque_produtoId_idx_eb62fdb9",
+    "label": "Create index \"MovimentacaoEstoque_produtoId_idx_eb62fdb9\" on \"MovimentacaoEstoque\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "MovimentacaoEstoque_produtoId_idx_eb62fdb9",
+        "table": "MovimentacaoEstoque"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"MovimentacaoEstoque_produtoId_idx_eb62fdb9\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"MovimentacaoEstoque_produtoId_idx_eb62fdb9\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"MovimentacaoEstoque_produtoId_idx_eb62fdb9\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"MovimentacaoEstoque_produtoId_idx_eb62fdb9\"",
+        "sql": "CREATE INDEX \"MovimentacaoEstoque_produtoId_idx_eb62fdb9\" ON \"public\".\"MovimentacaoEstoque\" (\"produtoId\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"MovimentacaoEstoque_produtoId_idx_eb62fdb9\" exists on \"MovimentacaoEstoque\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND (\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"MovimentacaoEstoque_produtoId_idx_eb62fdb9\"",
+          "i",
+          "I",
+          "\"public\".\"MovimentacaoEstoque\"",
+          "btree",
+          "[\"produtoId\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.MovimentacaoEstoque.MovimentacaoEstoque_produtoId_fkey",
+    "label": "Add foreign key \"MovimentacaoEstoque_produtoId_fkey\" on \"MovimentacaoEstoque\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "MovimentacaoEstoque_produtoId_fkey",
+        "table": "MovimentacaoEstoque"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"MovimentacaoEstoque_produtoId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "MovimentacaoEstoque_produtoId_fkey",
+          "public",
+          "\"public\".\"MovimentacaoEstoque\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"MovimentacaoEstoque_produtoId_fkey\" on \"MovimentacaoEstoque\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"MovimentacaoEstoque_produtoId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"MovimentacaoEstoque\"\nADD CONSTRAINT \"MovimentacaoEstoque_produtoId_fkey\"\nFOREIGN KEY (\"produtoId\")\nREFERENCES \"public\".\"Produto\" (\"id\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"MovimentacaoEstoque_produtoId_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "MovimentacaoEstoque_produtoId_fkey",
+          "public",
+          "\"public\".\"MovimentacaoEstoque\"",
+          "f",
+          "[\"produtoId\"]",
+          "\"public\".\"Produto\"",
+          "[\"id\"]",
+          "a",
+          "a"
+        ]
+      }
+    ]
+  }
+]

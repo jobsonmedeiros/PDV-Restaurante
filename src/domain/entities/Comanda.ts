@@ -19,6 +19,8 @@ export class Comanda {
     public readonly nomeCliente: string,
     itensIniciais: ItemComanda[] = [],
     public readonly versao: number = 0,
+    public readonly sincronizado: boolean = false,
+    public readonly sincronizadoEm: Date | null = null,
   ) {
     this.itens = [...itensIniciais];
   }

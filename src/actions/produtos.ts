@@ -15,6 +15,38 @@ export interface ProdutoGestao {
   precoCentavos: number;
   disponivel: boolean;
   ativo: boolean;
+  controlarEstoque: boolean;
+  estoqueMinimo: number;
+  descricaoEmbalagem: string | null;
+  imagemUrl: string | null;
+}
+
+interface DadosEstoqueProduto {
+  controlarEstoque?: boolean;
+  estoqueMinimo?: number;
+  descricaoEmbalagem?: string | null;
+  imagemUrl?: string | null;
+}
+
+function validarConfiguracaoEstoque(dados: DadosEstoqueProduto) {
+  const controlarEstoque = dados.controlarEstoque === undefined ? false : dados.controlarEstoque;
+  if (typeof controlarEstoque !== "boolean") throw new ErroRegra("Controle de estoque inválido.");
+  const estoqueMinimo = dados.estoqueMinimo === undefined ? 0 : dados.estoqueMinimo;
+  validarInteiro(estoqueMinimo, "Estoque mínimo", 0);
+  const descricaoEmbalagem = dados.descricaoEmbalagem === undefined ? null : dados.descricaoEmbalagem;
+  if (descricaoEmbalagem !== null && (typeof descricaoEmbalagem !== "string" || descricaoEmbalagem.trim().length > 120)) {
+    throw new ErroRegra("A embalagem deve ter até 120 caracteres.");
+  }
+  const imagemUrl = dados.imagemUrl === undefined ? null : dados.imagemUrl;
+  if (imagemUrl !== null && (typeof imagemUrl !== "string" || imagemUrl.trim().length > 2048)) {
+    throw new ErroRegra("A URL da foto deve ter até 2.048 caracteres.");
+  }
+  return {
+    controlarEstoque,
+    estoqueMinimo,
+    descricaoEmbalagem: descricaoEmbalagem?.trim() || null,
+    imagemUrl: imagemUrl?.trim() || null,
+  };
 }
 
 
@@ -40,24 +72,56 @@ export async function criarCategoriaCatalogoAction(nome: string) {
     });
   });
 }
-export async function salvarNovoProdutoAction(dados: { nome: string; categoriaId: number; codigoRapido?: string; precoCentavos: number }) {
+export async function excluirCategoriaCatalogoAction(categoriaId: number) {
+  return executarAcao(async () => {
+    const operador = await exigirSessao(["CAIXA", "GERENTE"]);
+    validarInteiro(categoriaId, "Categoria");
+    return transacaoOperacional(async transacao => {
+      const categoria = await transacao.orm.public.CategoriaProduto.where({ id: categoriaId, ativa: true }).first();
+      if (!categoria) throw new ErroRegra("Categoria inválida.");
+      const produtoVinculado = await transacao.orm.public.Produto.where({ categoriaId }).first();
+      if (produtoVinculado) {
+        throw new ErroRegra("Não é possível excluir: ainda existem produtos vinculados a esta categoria.");
+      }
+      await transacao.orm.public.CategoriaProduto.where({ id: categoriaId }).update({ ativa: false });
+      await registrarEventoComanda(transacao, operador.id, "EXCLUSAO_CATEGORIA", {
+        categoriaId,
+        nome: categoria.nome,
+      });
+      return { sucesso: true as const };
+    });
+  });
+}
+export async function salvarNovoProdutoAction(dados: {
+  nome: string;
+  categoriaId: number;
+  codigoRapido?: string;
+  precoCentavos: number;
+} & DadosEstoqueProduto) {
   return executarAcao(async () => {
     const operador = await exigirSessao(["CAIXA", "GERENTE"]);
     const nome = validarTexto(dados.nome, "nome do produto", 120);
     validarInteiro(dados.categoriaId, "Categoria"); validarInteiro(dados.precoCentavos, "Preço");
+    const configuracaoEstoque = validarConfiguracaoEstoque(dados);
     const codigo = dados.codigoRapido?.trim() || null;
     if (codigo && !/^\d{1,12}$/.test(codigo)) throw new ErroRegra("Código rápido deve ter até 12 dígitos numéricos.");
     return transacaoOperacional(async transacao => {
       if (!await transacao.orm.public.CategoriaProduto.where({ id: dados.categoriaId, ativa: true }).first()) throw new ErroRegra("Categoria inválida.");
       if (codigo && await transacao.orm.public.Produto.where({ codigoRapido: codigo }).first()) throw new ErroRegra("Código rápido já utilizado.");
       const produto = await transacao.orm.public.Produto.create({ nome, categoriaId: dados.categoriaId, codigoRapido: codigo,
-        precoCentavos: dados.precoCentavos, ativo: true, disponivel: true });
+        precoCentavos: dados.precoCentavos, ativo: true, disponivel: true, ...configuracaoEstoque });
       await registrarEventoComanda(transacao, operador.id, "CRIACAO_PRODUTO", { produtoId: produto.id, nome, precoCentavos: produto.precoCentavos });
       return { sucesso: true as const, produto: { id: produto.id, nome, categoriaId: produto.categoriaId, precoCentavos: produto.precoCentavos } };
     });
   });
 }
-export async function editarProdutoAction(dados: { id: number; nome: string; categoriaId: number; precoCentavos: number; disponivel: boolean }) {
+export async function editarProdutoAction(dados: {
+  id: number;
+  nome: string;
+  categoriaId: number;
+  precoCentavos: number;
+  disponivel: boolean;
+} & DadosEstoqueProduto) {
   return executarAcao(async () => {
     const operador = await exigirSessao(["CAIXA", "GERENTE"]);
     const nome = validarTexto(dados.nome, "nome do produto", 120);
@@ -67,9 +131,18 @@ export async function editarProdutoAction(dados: { id: number; nome: string; cat
       const anterior = await transacao.orm.public.Produto.where({ id: dados.id, ativo: true }).first();
       if (!anterior) throw new ErroRegra("Produto inválido.");
       if (!await transacao.orm.public.CategoriaProduto.where({ id: dados.categoriaId, ativa: true }).first()) throw new ErroRegra("Categoria inválida.");
-      await transacao.orm.public.Produto.where({ id: dados.id }).update({ nome, categoriaId: dados.categoriaId, precoCentavos: dados.precoCentavos, disponivel: dados.disponivel });
+      const configuracaoEstoque = validarConfiguracaoEstoque({
+        controlarEstoque: dados.controlarEstoque === undefined ? anterior.controlarEstoque : dados.controlarEstoque,
+        estoqueMinimo: dados.estoqueMinimo === undefined ? anterior.estoqueMinimo : dados.estoqueMinimo,
+        descricaoEmbalagem: dados.descricaoEmbalagem === undefined ? anterior.descricaoEmbalagem : dados.descricaoEmbalagem,
+        imagemUrl: dados.imagemUrl === undefined ? anterior.imagemUrl : dados.imagemUrl,
+      });
+      await transacao.orm.public.Produto.where({ id: dados.id }).update({
+        nome, categoriaId: dados.categoriaId, precoCentavos: dados.precoCentavos, disponivel: dados.disponivel,
+        ...configuracaoEstoque,
+      });
       await registrarEventoComanda(transacao, operador.id, "EDICAO_PRODUTO", { produtoId: dados.id, anterior: { nome: anterior.nome, precoCentavos: anterior.precoCentavos },
-        atual: { nome, precoCentavos: dados.precoCentavos, categoriaId: dados.categoriaId, disponivel: dados.disponivel } });
+        atual: { nome, precoCentavos: dados.precoCentavos, categoriaId: dados.categoriaId, disponivel: dados.disponivel, ...configuracaoEstoque } });
       return { sucesso: true as const };
     });
   });
