@@ -133,7 +133,7 @@ export class RepositorioEstoque implements
         id: produto.id,
         nome: produto.nome,
         categoriaId: produto.categoriaId,
-        categoriaNome: produto.categoria.nome,
+        categoriaNome: produto.categoria?.nome ?? "Sem categoria",
         controlarEstoque: produto.controlarEstoque,
         estoqueAtual: produto.estoqueAtual,
         estoqueMinimo: produto.estoqueMinimo,

@@ -13,6 +13,7 @@ import { obterClienteNuvem } from "@/prisma/dbNuvem";
 import { transacaoOperacional, type Transacao } from "./transacao";
 
 type ClienteNuvem = NonNullable<ReturnType<typeof obterClienteNuvem>>;
+type ClienteNuvemOuTransacao = ClienteNuvem | Transacao;
 type DadosComanda = Pick<Models.public_Comanda,
   | "id" | "codigoDiario" | "numeroComandaPapel" | "mesaId" | "turnoId" | "criadoPorId"
   | "nomeResponsavel" | "status" | "valorTotalCentavos" | "abertaEm" | "fechadaEm"
@@ -29,9 +30,22 @@ type DadosPagamento = Pick<Models.public_Pagamento,
 type DadosEventoCedula = Pick<Models.public_EventoCedula,
   "id" | "pagamentoId" | "tipo" | "valorCentavos" | "criadoEm"
 >;
+type DadosCategoria = Pick<Models.public_CategoriaProduto, "id" | "nome" | "ordem" | "ativa">;
+type DadosMesa = Pick<Models.public_Mesa, "id" | "numero" | "ativa">;
+type DadosTurno = Pick<Models.public_TurnoCaixa,
+  "id" | "operadorId" | "abertoEm" | "fechadoEm" | "saldoInicialCentavos" | "saldoFinalCentavos" | "status"
+>;
+type DadosProduto = Pick<Models.public_Produto,
+  | "id" | "nome" | "categoriaId" | "codigoRapido" | "precoCentavos" | "disponivel" | "ativo"
+  | "criadoEm" | "controlarEstoque" | "estoqueMinimo" | "descricaoEmbalagem" | "imagemUrl"
+>;
 type DadosMovimentacao = Pick<Models.public_MovimentacaoEstoque,
   | "id" | "produtoId" | "tipo" | "quantidade" | "variacaoEstoque" | "observacao" | "criadoEm"
 >;
+type DadosComandaComRelacoes = DadosComanda & {
+  itens: DadosItem[];
+  pagamentos: (DadosPagamento & { eventosCedula: DadosEventoCedula[] })[];
+};
 
 const LIMITE_LOTE = 500;
 
@@ -61,7 +75,7 @@ function obterVariacao(movimentacao: DadosMovimentacao): number {
   throw new ErroRegra(`A movimentação ${movimentacao.id} não informa o sinal do ajuste de estoque.`);
 }
 
-function mesmaMovimentacao(a: Models.public_MovimentacaoEstoque, b: DadosMovimentacao): boolean {
+function mesmaMovimentacao(a: DadosMovimentacao, b: DadosMovimentacao): boolean {
   return a.produtoId === b.produtoId
     && a.tipo === b.tipo
     && a.quantidade === b.quantidade
@@ -79,10 +93,7 @@ function exigirSaldoSeguro(saldo: number, variacao: number, produtoId: number): 
   return resultado;
 }
 
-async function buscarDependencias(comandas: readonly (Models.public_Comanda & {
-  itens: Models.public_ItemComanda[];
-  pagamentos: (Models.public_Pagamento & { eventosCedula: Models.public_EventoCedula[] })[];
-})[], movimentacoes: readonly DadosMovimentacao[]) {
+async function buscarDependencias(comandas: readonly DadosComandaComRelacoes[], movimentacoes: readonly DadosMovimentacao[]) {
   const idsProdutos = new Set<number>(movimentacoes.map((item) => item.produtoId));
   const idsTurnos = new Set<number>();
   const idsMesas = new Set<number>();
@@ -185,7 +196,7 @@ async function atualizarSequencia(transacao: Transacao, tabela:
   }
 }
 
-async function sincronizarCategoria(cliente: ClienteNuvem, categoria: Models.public_CategoriaProduto) {
+async function sincronizarCategoria(cliente: ClienteNuvemOuTransacao, categoria: DadosCategoria) {
   const existente = await cliente.orm.public.CategoriaProduto.where({ id: categoria.id }).first();
   exigirCompatibilidade(!existente || existente.nome === categoria.nome,
     `Colisão de identidade na categoria ${categoria.id}.`);
@@ -198,7 +209,7 @@ async function sincronizarCategoria(cliente: ClienteNuvem, categoria: Models.pub
   });
 }
 
-async function sincronizarMesa(cliente: ClienteNuvem, mesa: Models.public_Mesa) {
+async function sincronizarMesa(cliente: ClienteNuvemOuTransacao, mesa: DadosMesa) {
   const existente = await cliente.orm.public.Mesa.where({ id: mesa.id }).first();
   exigirCompatibilidade(!existente || existente.numero === mesa.numero,
     `Colisão de identidade na mesa ${mesa.id}.`);
@@ -212,7 +223,7 @@ async function sincronizarMesa(cliente: ClienteNuvem, mesa: Models.public_Mesa) 
 }
 
 async function sincronizarUsuario(
-  cliente: ClienteNuvem,
+  cliente: ClienteNuvemOuTransacao,
   usuario: Pick<Models.public_Usuario, "id" | "nome" | "perfil" | "criadoEm">,
 ) {
   const existente = await cliente.orm.public.Usuario.where({ id: usuario.id }).first();
@@ -232,7 +243,7 @@ async function sincronizarUsuario(
   });
 }
 
-async function sincronizarTurno(cliente: ClienteNuvem, turno: Models.public_TurnoCaixa) {
+async function sincronizarTurno(cliente: ClienteNuvemOuTransacao, turno: DadosTurno) {
   const existente = await cliente.orm.public.TurnoCaixa.where({ id: turno.id }).first();
   exigirCompatibilidade(!existente
     || (existente.operadorId === turno.operadorId && existente.abertoEm.getTime() === turno.abertoEm.getTime()),
@@ -256,7 +267,7 @@ async function sincronizarTurno(cliente: ClienteNuvem, turno: Models.public_Turn
   });
 }
 
-async function sincronizarProduto(cliente: ClienteNuvem, produto: Models.public_Produto) {
+async function sincronizarProduto(cliente: ClienteNuvemOuTransacao, produto: DadosProduto) {
   const existente = await cliente.orm.public.Produto.where({ id: produto.id }).first();
   exigirCompatibilidade(!existente
     || (existente.nome === produto.nome
@@ -294,10 +305,7 @@ async function sincronizarProduto(cliente: ClienteNuvem, produto: Models.public_
   });
 }
 
-async function sincronizarComanda(cliente: ClienteNuvem, comanda: Models.public_Comanda & {
-  itens: Models.public_ItemComanda[];
-  pagamentos: (Models.public_Pagamento & { eventosCedula: Models.public_EventoCedula[] })[];
-}) {
+async function sincronizarComanda(cliente: ClienteNuvemOuTransacao, comanda: DadosComandaComRelacoes) {
   const existente = await cliente.orm.public.Comanda.where({ id: comanda.id }).first();
   exigirCompatibilidade(!existente
     || (existente.codigoDiario === comanda.codigoDiario
