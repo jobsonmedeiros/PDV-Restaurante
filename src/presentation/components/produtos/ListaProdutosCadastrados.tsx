@@ -21,6 +21,7 @@ export function ListaProdutosCadastrados({ produtos, categorias, aoExcluirCatego
   aoRecarregar: () => Promise<void>;
 }) {
   const [editandoId, setEditandoId] = useState<number | null>(null);
+  const [confirmandoExclusaoId, setConfirmandoExclusaoId] = useState<number | null>(null);
   const [nome, setNome] = useState("");
   const [preco, setPreco] = useState("");
   const [categoriaId, setCategoriaId] = useState(0);
@@ -46,6 +47,7 @@ export function ListaProdutosCadastrados({ produtos, categorias, aoExcluirCatego
   }, [categorias, categoriaFiltro]);
 
   function iniciarEdicao(produto: ProdutoGestao) {
+    setConfirmandoExclusaoId(null);
     setEditandoId(produto.id);
     setNome(produto.nome);
     setPreco((produto.precoCentavos / 100).toFixed(2).replace(".", ","));
@@ -78,6 +80,7 @@ export function ListaProdutosCadastrados({ produtos, categorias, aoExcluirCatego
 
   async function excluirProduto(id: number) {
     const resultado = await excluirProdutoAction(id);
+    setConfirmandoExclusaoId(null);
     if (!resultado.sucesso) {
       aoAviso({ tipo: "erro", texto: resultado.erro });
       return;
@@ -121,10 +124,21 @@ export function ListaProdutosCadastrados({ produtos, categorias, aoExcluirCatego
                   </strong></p>
                 </div>
                 <div className="flex gap-1.5">
-                  <button type="button" onClick={() => iniciarEdicao(produto)}
-                    className="bg-blue-100 text-blue-900 px-2.5 py-1 rounded font-bold cursor-pointer">Editar</button>
-                  <button type="button" onClick={() => { void excluirProduto(produto.id); }}
-                    className="bg-red-100 text-red-900 px-2.5 py-1 rounded font-bold cursor-pointer">Excluir</button>
+                  {confirmandoExclusaoId === produto.id ? (
+                    <>
+                      <button type="button" onClick={() => { void excluirProduto(produto.id); }}
+                        className="bg-red-600 text-white px-2.5 py-1 rounded font-bold cursor-pointer">Confirmar exclusão</button>
+                      <button type="button" onClick={() => setConfirmandoExclusaoId(null)}
+                        className="bg-slate-200 text-slate-800 px-2.5 py-1 rounded font-bold cursor-pointer">Cancelar</button>
+                    </>
+                  ) : (
+                    <>
+                      <button type="button" onClick={() => iniciarEdicao(produto)}
+                        className="bg-blue-100 text-blue-900 px-2.5 py-1 rounded font-bold cursor-pointer">Editar</button>
+                      <button type="button" onClick={() => setConfirmandoExclusaoId(produto.id)}
+                        className="bg-red-100 text-red-900 px-2.5 py-1 rounded font-bold cursor-pointer">Excluir</button>
+                    </>
+                  )}
                 </div>
               </>
             )}
