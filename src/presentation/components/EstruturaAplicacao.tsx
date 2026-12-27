@@ -2,16 +2,17 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { UtensilsCrossed, LayoutGrid, Wallet, CookingPot, Package, PackageSearch, ChartNoAxesCombined, Power, ArrowUpRight } from "lucide-react";
+import { UtensilsCrossed, LayoutGrid, Wallet, Package, PackageSearch, ChartNoAxesCombined, Power, ArrowUpRight } from "lucide-react";
 import { obterSessaoAtualAction, encerrarSessaoAction, type SessaoOperador } from "@/actions/autenticacao";
+
 const caminhos = [
   { destino: "/pdv", nome: "Frente de caixa", icone: LayoutGrid, caixa: true },
-  { destino: "/painel", nome: "Salão e cozinha", icone: CookingPot, caixa: false },
   { destino: "/caixa", nome: "Turno e gaveta", icone: Wallet, caixa: true },
   { destino: "/cadastros", nome: "Cadastros", icone: Package, caixa: true },
   { destino: "/estoque", nome: "Estoque", icone: PackageSearch, caixa: true },
   { destino: "/relatorios", nome: "Relatórios", icone: ChartNoAxesCombined, caixa: true },
 ];
+
 export function EstruturaAplicacao({ children }: { children: React.ReactNode }) {
   const caminho = usePathname(); const router = useRouter();
   const [aviso, setAviso] = useState("");
@@ -25,7 +26,7 @@ export function EstruturaAplicacao({ children }: { children: React.ReactNode }) 
   const podeCaixa = operador?.perfil === "GERENTE" || operador?.perfil === "CAIXA";
   return <div className="estrutura-aplicacao modo-pdv">
     <aside className="barra-lateral" aria-label="Navegação principal">
-      <Link href={podeCaixa ? "/pdv" : "/painel"} className="marca-bessa" aria-label="Restaurante do Chef"><span className="marca-icone"><UtensilsCrossed size={25} strokeWidth={1.6} /></span><span><strong>Chef<span className="marca-ponto">.</span></strong><small>RESTAURANTE DO CHEF</small></span></Link>
+      <Link href="/pdv" className="marca-bessa" aria-label="Restaurante do Chef"><span className="marca-icone"><UtensilsCrossed size={25} strokeWidth={1.6} /></span><span><strong>Chef<span className="marca-ponto">.</span></strong><small>RESTAURANTE DO CHEF</small></span></Link>
       <div className="legenda-menu">SEU RESTAURANTE</div>
       <nav>{caminhos.filter(item => !item.caixa || podeCaixa).map(item => {
         const ativo = item.destino === "/cadastros" ? cadastroAtivo

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Search,
   Plus,
@@ -11,11 +11,7 @@ import {
   Beef,
   Package,
   X,
-  ChevronRight,
-  ShoppingBag,
 } from "lucide-react";
-import { PaginacaoCompacta } from "./PaginacaoCompacta";
-import { usePaginacaoPorEspaco } from "@/presentation/hooks/usePaginacaoPorEspaco";
 import { Produto } from "@/domain/entities/Produto";
 import type { Categoria } from "@/presentation/hooks/usePdvController";
 import { CalculadoraFinanceira } from "@/domain/services/CalculadoraFinanceira";
@@ -32,61 +28,114 @@ interface CatalogoPdvProps {
 
 function iconeCategoria(nome: string) {
   if (/carne/i.test(nome)) return Beef;
-  if (/bebida|suco/i.test(nome)) return CupSoda;
+  if (/bebida|suco|refrig/i.test(nome)) return CupSoda;
   if (/sobremesa|doce/i.test(nome)) return CakeSlice;
   if (/refei|almo/i.test(nome)) return UtensilsCrossed;
   if (/bombon/i.test(nome)) return Candy;
   return Package;
 }
 
+function normalizar(texto: string) {
+  return texto.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+}
+
 export function CatalogoPdv({
   categorias,
   produtos,
-  quantidadeItens,
-  totalContaCentavos,
-  alvoComanda,
   bloquearCatalogo,
   aoSelecionarItem,
 }: CatalogoPdvProps) {
-  const [categoriaId, setCategoriaId] = useState<number | null>(null);
+  const [categoriaAbertaId, setCategoriaAbertaId] = useState<number | null>(null);
   const [busca, setBusca] = useState("");
-  const categoriaAtivaId = categoriaId ?? (busca.trim() ? null : categorias[0]?.id ?? null);
+  const containerRef = useRef<HTMLElement>(null);
+
+  const buscaAtiva = busca.trim().length > 0;
+  const menuAberto = buscaAtiva || categoriaAbertaId !== null;
 
   const produtosVisiveis = useMemo(() => {
-    const consulta = busca
-      .normalize("NFD")
-      .replace(/[\u0300-\u036f]/g, "")
-      .toLowerCase();
+    const consulta = normalizar(busca.trim());
     return produtos.filter((produto) => {
-      const nome = produto.nome
-        .normalize("NFD")
-        .replace(/[\u0300-\u036f]/g, "")
-        .toLowerCase();
-      return (
-        (categoriaAtivaId === null || produto.categoriaId === categoriaAtivaId) &&
-        nome.includes(consulta)
-      );
+      if (consulta) return normalizar(produto.nome).includes(consulta);
+      return categoriaAbertaId !== null && produto.categoriaId === categoriaAbertaId;
     });
-  }, [produtos, categoriaAtivaId, busca]);
+  }, [produtos, categoriaAbertaId, busca]);
 
-  const elementoProdutos = useRef<HTMLDivElement>(null);
-  const paginacao = usePaginacaoPorEspaco(elementoProdutos, produtosVisiveis.length, 68, true);
-  const reiniciarPagina = paginacao.reiniciar;
-  const selecionarCategoria = useCallback((id: number) => {
-    setCategoriaId(id); setBusca(""); reiniciarPagina();
-  }, [reiniciarPagina]);
+  const categoriaAbertaNome = useMemo(() => {
+    if (buscaAtiva) return `Resultados para "${busca.trim()}"`;
+    return categorias.find((c) => c.id === categoriaAbertaId)?.nome ?? "";
+  }, [busca, buscaAtiva, categorias, categoriaAbertaId]);
+
+  useEffect(() => {
+    function aoClicarFora(evento: MouseEvent) {
+      if (containerRef.current && !containerRef.current.contains(evento.target as Node)) {
+        setCategoriaAbertaId(null);
+      }
+    }
+    function aoPressionarTecla(evento: KeyboardEvent) {
+      if (evento.key === "Escape") {
+        setCategoriaAbertaId(null);
+        setBusca("");
+      }
+    }
+    document.addEventListener("mousedown", aoClicarFora);
+    document.addEventListener("keydown", aoPressionarTecla);
+    return () => {
+      document.removeEventListener("mousedown", aoClicarFora);
+      document.removeEventListener("keydown", aoPressionarTecla);
+    };
+  }, []);
 
   return (
-    <section className="catalogo-pdv" aria-labelledby="titulo-cardapio">
-      <div className="topo-catalogo">
-        <h2 id="titulo-cardapio">Cardápio</h2>
-        <label className="campo-busca">
-          <Search size={20} aria-hidden="true" />
+    <section
+      ref={containerRef}
+      className="relative z-30 w-full rounded-2xl border border-[#e3dbcb] bg-[#fbf8f2] px-3 py-2 shadow-sm"
+      aria-label="Cardápio por categorias"
+      onMouseLeave={() => {
+        if (!buscaAtiva) setCategoriaAbertaId(null);
+      }}
+    >
+      <div className="flex flex-wrap items-center gap-2">
+        <nav className="flex flex-1 flex-wrap items-center gap-1.5" aria-label="Categorias do cardápio">
+          {categorias.map((categoria) => {
+            const Icone = iconeCategoria(categoria.nome);
+            const ativa = !buscaAtiva && categoriaAbertaId === categoria.id;
+            return (
+              <button
+                type="button"
+                key={categoria.id}
+                aria-expanded={ativa}
+                onPointerEnter={(evento) => {
+                  if (evento.pointerType === "mouse") {
+                    setBusca("");
+                    setCategoriaAbertaId(categoria.id);
+                  }
+                }}
+                onClick={() => {
+                  setBusca("");
+                  setCategoriaAbertaId((atual) => (atual === categoria.id ? null : categoria.id));
+                }}
+                className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl px-3 py-2 text-xs font-bold transition cursor-pointer ${
+                  ativa
+                    ? "bg-[#7f5f24] text-white shadow-sm"
+                    : "bg-white text-[#3d3529] border border-[#e3dbcb] hover:bg-[#f2ebdc]"
+                }`}
+              >
+                <Icone size={15} strokeWidth={1.9} aria-hidden="true" />
+                <span>{categoria.nome}</span>
+              </button>
+            );
+          })}
+        </nav>
+
+        <label className="relative flex w-full sm:w-56 items-center">
+          <Search size={16} className="pointer-events-none absolute left-3 text-[#8a7f6d]" aria-hidden="true" />
           <input
             aria-label="Buscar produto no cardápio"
             placeholder="Buscar produto"
             value={busca}
-            onChange={(evento) => { setBusca(evento.target.value); setCategoriaId(null); reiniciarPagina(); }}
+            onChange={(evento) => setBusca(evento.target.value)}
+            style={{ paddingLeft: "2.25rem", paddingRight: "2rem" }}
+            className="w-full rounded-xl border border-[#e3dbcb] bg-white py-2 text-xs font-medium text-[#2c261d] placeholder:text-[#9a8f7c] focus:border-[#7f5f24] focus:outline-none"
           />
           {busca && (
             <button
@@ -94,99 +143,69 @@ export function CatalogoPdv({
               title="Limpar busca"
               aria-label="Limpar busca"
               onClick={() => setBusca("")}
+              className="absolute right-2 rounded p-0.5 text-[#8a7f6d] hover:bg-[#f2ebdc] hover:text-[#2c261d] cursor-pointer"
             >
-              <X size={18} />
+              <X size={14} />
             </button>
           )}
         </label>
-        <span className="contador-discreto">{produtos.length} produtos</span>
       </div>
 
-      <a className="resumo-lancamento" href="#resumo-comanda" aria-live="polite">
-        <span className="icone-resumo-lancamento">
-          <ShoppingBag size={19} />
-        </span>
-        <span className="texto-resumo-lancamento">
-          <strong>
-            {quantidadeItens} {quantidadeItens === 1 ? "item lançado" : "itens lançados"}
-          </strong>
-          <small>{alvoComanda}</small>
-        </span>
-        <strong className="total-resumo-lancamento">
-          {CalculadoraFinanceira.formatarMoedaBRL(totalContaCentavos)}
-        </strong>
-        <ChevronRight size={18} aria-hidden="true" />
-      </a>
-
-      <div className="layout-catalogo">
-        <nav className="lista-categorias" aria-label="Categorias do cardápio">
-          {categorias.map((categoria) => {
-            const Icone = iconeCategoria(categoria.nome);
-            const ativa = categoriaAtivaId === categoria.id;
-            return (
+      {menuAberto && (
+        <div className="absolute left-0 right-0 top-full z-40 pt-1.5">
+          <div className="rounded-2xl border border-[#d8ceb8] bg-[#fffdf9] p-3 shadow-xl">
+            <div className="mb-2 flex items-center justify-between border-b border-[#efe7d8] pb-2">
+              <strong className="text-xs font-extrabold uppercase tracking-wide text-[#5a4a2e]">
+                {categoriaAbertaNome} ({produtosVisiveis.length})
+              </strong>
               <button
                 type="button"
-                key={categoria.id}
-                className={ativa ? "selecionada" : ""}
-                aria-pressed={ativa}
-                onPointerEnter={evento => { if (evento.pointerType === "mouse") selecionarCategoria(categoria.id); }}
-                onFocus={() => selecionarCategoria(categoria.id)}
-                onClick={() => selecionarCategoria(categoria.id)}
-              >
-                <span aria-hidden="true" style={{ display: "grid", placeItems: "center", width: 32, height: 32, flex: "0 0 32px", borderRadius: 10, background: ativa ? "#ffffff24" : "#fff", boxShadow: `inset 0 0 0 1px ${ativa ? "#ffffff35" : "#d7e2d0"}` }}>
-                  <Icone size={22} strokeWidth={1.7} style={{ width: 22, height: 22 }} />
-                </span>
-                <span>{categoria.nome}</span>
-              </button>
-            );
-          })}
-        </nav>
-
-        <div className="conteudo-produtos">
-          <div className="grade-produtos" ref={elementoProdutos}>
-            {produtosVisiveis.slice(paginacao.inicio, paginacao.fim).map((produto) => (
-              <button
-                type="button"
-                className="cartao-produto"
-                key={produto.id}
-                aria-label={`Adicionar ${produto.nome} à comanda`}
-                title={produto.nome}
-                disabled={bloquearCatalogo}
-                onClick={() => aoSelecionarItem(produto)}
-              >
-                <strong>{produto.nome}</strong>
-                <span className="produto-preco">
-                  {CalculadoraFinanceira.formatarMoedaBRL(produto.precoCentavos)}
-                </span>
-                <span className="adicionar-produto" aria-hidden="true">
-                  <Plus size={17} />
-                </span>
-              </button>
-            ))}
-          </div>
-
-          <PaginacaoCompacta {...paginacao} nome="produtos" />
-
-          {!produtosVisiveis.length && (
-            <div className="estado-vazio produtos-vazios">
-              <Search size={28} />
-              <strong>Nenhum produto encontrado</strong>
-              <p>Altere a busca ou escolha outra categoria.</p>
-              <button
-                type="button"
-                className="botao-suave"
                 onClick={() => {
+                  setCategoriaAbertaId(null);
                   setBusca("");
-                  setCategoriaId(null);
                 }}
+                className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-bold text-[#6e6352] hover:bg-[#f2ebdc] cursor-pointer"
               >
-                Mostrar todos
+                <X size={13} />
+                Fechar
               </button>
             </div>
-          )}
-        </div>
-      </div>
 
+            {produtosVisiveis.length > 0 ? (
+              <div className="grid max-h-72 grid-cols-2 gap-2 overflow-y-auto sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
+                {produtosVisiveis.map((produto) => (
+                  <button
+                    type="button"
+                    key={produto.id}
+                    aria-label={`Adicionar ${produto.nome} à comanda`}
+                    title={produto.nome}
+                    disabled={bloquearCatalogo}
+                    onClick={() => aoSelecionarItem(produto)}
+                    className="group flex items-center justify-between gap-2 rounded-xl border border-[#e6decb] bg-white px-3 py-2.5 text-left transition hover:border-[#7f5f24] hover:bg-[#faf4e8] disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer"
+                  >
+                    <div className="min-w-0">
+                      <p className="truncate text-xs font-bold text-[#2b2419]">{produto.nome}</p>
+                      <p className="text-xs font-extrabold text-[#7f5f24]">
+                        {CalculadoraFinanceira.formatarMoedaBRL(produto.precoCentavos)}
+                      </p>
+                    </div>
+                    <span
+                      aria-hidden="true"
+                      className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-[#f4ede0] text-[#7f5f24] transition group-hover:bg-[#7f5f24] group-hover:text-white"
+                    >
+                      <Plus size={15} />
+                    </span>
+                  </button>
+                ))}
+              </div>
+            ) : (
+              <p className="py-4 text-center text-xs font-medium text-[#8a7f6d]">
+                Nenhum produto encontrado.
+              </p>
+            )}
+          </div>
+        </div>
+      )}
     </section>
   );
 }

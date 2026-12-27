@@ -914,3 +914,139 @@ strong { font-weight:650; } .sobretitulo { font-size:12px; font-weight:700; lett
   .pagina-login .operadores-login { grid-column:1; align-self:start; margin:0; }
   .pagina-login .acesso-login>form { grid-column:2; grid-row:1 / -1; align-self:stretch; }
 }
+/* Libera rolagem da página inteira no PDV sem esconder itens */
+@media screen and (min-width:961px) {
+  html:has(.pagina-pdv), body:has(.pagina-pdv) { overflow-y: auto !important; height: auto !important; }
+  .modo-pdv .conteudo-aplicacao > .pagina-pdv { height: auto !important; min-height: calc(100dvh - 16px); overflow: visible !important; }
+  .pagina-pdv > .grade-pdv { height: auto !important; overflow: visible !important; }
+  .pagina-pdv .fechamento-pdv,
+  .pagina-pdv .corpo-conta,
+  .pagina-pdv .area-pagamentos-pdv,
+  .pagina-pdv .lista-historico-dinheiro,
+  .pagina-pdv .lista-pagamentos-eletronicos,
+  .pagina-pdv .historico-cedulas { overflow: visible !important; height: auto !important; min-height: 0; }
+  .pagina-pdv .lista-itens-conta { overflow: visible !important; max-height: none !important; }
+}
+
+/* Separa visualmente as 3 partes da venda com cores mais fortes */
+@media screen and (min-width:961px) {
+  .pagina-pdv .corpo-conta {
+    gap: 18px !important;
+  }
+  .pagina-pdv .pagamentos-comanda {
+    gap: 18px !important;
+  }
+
+  /* 1. Itens da venda — azul */
+  .pagina-pdv .conferencia-itens-pdv {
+    padding: 12px !important;
+    background: #e3ecf7 !important;
+    border: 2px solid #6482a8 !important;
+    border-top: 6px solid #2b4c7e !important;
+    border-radius: 12px !important;
+  }
+
+  /* 2. Dinheiro — dourado */
+  .pagina-pdv .pagamentos-comanda > .conferencia-cedulas {
+    padding: 12px !important;
+    background: #faebc4 !important;
+    border: 2px solid #b38b36 !important;
+    border-top: 6px solid #806020 !important;
+    border-radius: 12px !important;
+  }
+
+  /* 3. Pix e cartões — verde */
+  .pagina-pdv .pagamentos-comanda > .pagamentos-eletronicos {
+    padding: 12px !important;
+    background: #d9efe1 !important;
+    border: 2px solid #5b9a72 !important;
+    border-top: 6px solid #1f6338 !important;
+    border-radius: 12px !important;
+  }
+}
+
+/* Barra "Comanda de papel / Venda de balcão" fininha na vertical à direita */
+/*@media screen and (min-width:961px) {
+  .pagina-pdv .fechamento-pdv {
+    display: grid !important;
+    grid-template-columns: minmax(0, 1fr) 56px;
+    grid-template-rows: auto auto;
+    align-items: stretch;
+  }
+  .pagina-pdv .fechamento-pdv:has(.linha-identificacao) {
+    grid-template-columns: minmax(0, 1fr) 170px;
+  }
+  .pagina-pdv .cabecalho-conta {
+    grid-column: 1;
+    grid-row: 1;
+  }
+  .pagina-pdv .corpo-conta {
+    grid-column: 1;
+    grid-row: 2;
+  }
+  .pagina-pdv .identificacao-resumo {
+    grid-column: 2;
+    grid-row: 1 / -1;
+    padding: 8px 6px !important;
+    border-bottom: 0 !important;
+    border-left: 1px solid #ece6d9;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+  .pagina-pdv .identificacao-comanda {
+    grid-template-columns: 1fr !important;
+    gap: 8px !important;
+    width: 100%;
+  }
+  .pagina-pdv .identificacao-balcao {
+    display: none !important;
+  }
+  .pagina-pdv .tipo-venda-pdv {
+    flex-direction: column !important;
+    align-items: center;
+    gap: 8px !important;
+  }
+  .pagina-pdv .fechamento-pdv:not(:has(.linha-identificacao)) .tipo-venda-pdv button {
+    writing-mode: vertical-rl;
+    transform: rotate(180deg);
+    width: 40px !important;
+    min-height: 120px !important;
+    padding: 10px 6px !important;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .pagina-pdv .fechamento-pdv:has(.linha-identificacao) .tipo-venda-pdv button {
+    width: 100%;
+    text-align: center;
+  }
+  .pagina-pdv .linha-identificacao {
+    flex-direction: column !important;
+    align-items: stretch !important;
+  }
+}
+  */
+
+  /* Oculta a barra "Comanda de papel / Venda de balcão" por enquanto */
+.pagina-pdv .identificacao-resumo {
+  display: none !important;
+}
+
+/* Libera rolagem da página inteira em /produtos sem barras internas */
+@media screen and (min-width:961px) {
+  .conteudo-aplicacao > .pagina-produtos,
+  .pagina-produtos {
+    height: auto !important;
+    min-height: calc(100dvh - 20px);
+    overflow: visible !important;
+  }
+  .pagina-produtos .grade-gestao-produtos,
+  .pagina-produtos .coluna-formularios-produto,
+  .pagina-produtos .painel-itens-cadastrados,
+  .pagina-produtos .lista-produtos-cadastrados {
+    height: auto !important;
+    max-height: none !important;
+    overflow: visible !important;
+  }
+}

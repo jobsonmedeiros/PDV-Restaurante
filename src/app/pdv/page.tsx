@@ -54,7 +54,7 @@ export default function PaginaPDV() {
   }
 
   return (
-    <div className="pagina-pdv">
+    <div className="pagina-pdv" style={{ height: "auto", minHeight: "100vh", overflow: "visible" }}>
       <ModalPinGerente
         aberto={pdv.modalPin.aberto}
         titulo={pdv.modalPin.titulo}
@@ -89,7 +89,10 @@ export default function PaginaPDV() {
         </div>
       )}
 
-      <div className={"grade-pdv " + (modoSalaoAtivo ? "com-salao" : "")}>
+      <div
+        className={"grade-pdv " + (modoSalaoAtivo ? "com-salao" : "")}
+        style={{ display: "flex", flexDirection: "column", gap: "0.75rem", height: "auto", overflow: "visible" }}
+      >
         {modoSalaoAtivo && (
           <section className="comandas-selecao superficie" aria-labelledby="titulo-comandas-ativas">
             <div className="cabecalho-comandas-pdv">

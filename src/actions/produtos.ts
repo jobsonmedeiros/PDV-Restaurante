@@ -6,6 +6,7 @@ import { transacaoOperacional } from "@/infrastructure/database/transacao";
 import { registrarEventoComanda } from "@/infrastructure/database/comandas";
 import { validarInteiro, validarTexto } from "@/domain/services/Validacao";
 import { ErroRegra } from "@/domain/services/ErroRegra";
+
 export interface ProdutoGestao {
   id: number;
   nome: string;
@@ -49,17 +50,23 @@ function validarConfiguracaoEstoque(dados: DadosEstoqueProduto) {
   };
 }
 
-
 export async function listarCardapioGestaoAction() {
   await exigirSessao(["CAIXA", "GERENTE"]);
   const categorias = await db.orm.public.CategoriaProduto.where({ ativa: true }).all();
   const produtos = await db.orm.public.Produto.where({ ativo: true }).all();
-  return { categorias: categorias.map(c => ({ id: c.id, nome: c.nome })), produtos: produtos.map(p => ({ ...p,
-    categoriaNome: categorias.find(c => c.id === p.categoriaId)?.nome ?? "Sem categoria" })) };
+  return {
+    categorias: categorias.map(c => ({ id: c.id, nome: c.nome })),
+    produtos: produtos.map(p => ({
+      ...p,
+      categoriaNome: categorias.find(c => c.id === p.categoriaId)?.nome ?? "Sem categoria",
+    })),
+  };
 }
+
 export async function criarCategoriaCatalogoAction(nome: string) {
   return executarAcao(async () => {
-    const operador = await exigirSessao(["CAIXA", "GERENTE"]); const nomeValido = validarTexto(nome, "nome da categoria", 80);
+    const operador = await exigirSessao(["CAIXA", "GERENTE"]);
+    const nomeValido = validarTexto(nome, "nome da categoria", 80);
     return transacaoOperacional(async transacao => {
       const existente = await transacao.orm.public.CategoriaProduto.where({ nome: nomeValido }).first();
       if (existente) {
@@ -72,6 +79,7 @@ export async function criarCategoriaCatalogoAction(nome: string) {
     });
   });
 }
+
 export async function excluirCategoriaCatalogoAction(categoriaId: number) {
   return executarAcao(async () => {
     const operador = await exigirSessao(["CAIXA", "GERENTE"]);
@@ -79,7 +87,8 @@ export async function excluirCategoriaCatalogoAction(categoriaId: number) {
     return transacaoOperacional(async transacao => {
       const categoria = await transacao.orm.public.CategoriaProduto.where({ id: categoriaId, ativa: true }).first();
       if (!categoria) throw new ErroRegra("Categoria inválida.");
-      const produtoVinculado = await transacao.orm.public.Produto.where({ categoriaId }).first();
+      // Ignora produtos antigos já excluídos (ativo: false)
+      const produtoVinculado = await transacao.orm.public.Produto.where({ categoriaId, ativo: true }).first();
       if (produtoVinculado) {
         throw new ErroRegra("Não é possível excluir: ainda existem produtos vinculados a esta categoria.");
       }
@@ -92,6 +101,7 @@ export async function excluirCategoriaCatalogoAction(categoriaId: number) {
     });
   });
 }
+
 export async function salvarNovoProdutoAction(dados: {
   nome: string;
   categoriaId: number;
@@ -101,20 +111,29 @@ export async function salvarNovoProdutoAction(dados: {
   return executarAcao(async () => {
     const operador = await exigirSessao(["CAIXA", "GERENTE"]);
     const nome = validarTexto(dados.nome, "nome do produto", 120);
-    validarInteiro(dados.categoriaId, "Categoria"); validarInteiro(dados.precoCentavos, "Preço");
+    validarInteiro(dados.categoriaId, "Categoria");
+    validarInteiro(dados.precoCentavos, "Preço");
     const configuracaoEstoque = validarConfiguracaoEstoque(dados);
     const codigo = dados.codigoRapido?.trim() || null;
     if (codigo && !/^\d{1,12}$/.test(codigo)) throw new ErroRegra("Código rápido deve ter até 12 dígitos numéricos.");
     return transacaoOperacional(async transacao => {
       if (!await transacao.orm.public.CategoriaProduto.where({ id: dados.categoriaId, ativa: true }).first()) throw new ErroRegra("Categoria inválida.");
       if (codigo && await transacao.orm.public.Produto.where({ codigoRapido: codigo }).first()) throw new ErroRegra("Código rápido já utilizado.");
-      const produto = await transacao.orm.public.Produto.create({ nome, categoriaId: dados.categoriaId, codigoRapido: codigo,
-        precoCentavos: dados.precoCentavos, ativo: true, disponivel: true, ...configuracaoEstoque });
+      const produto = await transacao.orm.public.Produto.create({
+        nome,
+        categoriaId: dados.categoriaId,
+        codigoRapido: codigo,
+        precoCentavos: dados.precoCentavos,
+        ativo: true,
+        disponivel: true,
+        ...configuracaoEstoque,
+      });
       await registrarEventoComanda(transacao, operador.id, "CRIACAO_PRODUTO", { produtoId: produto.id, nome, precoCentavos: produto.precoCentavos });
-      return { sucesso: true as const, produto: { id: produto.id, nome, categoriaId: produto.categoriaId, precoCentavos: produto.precoCentavos } };
+      return { sucesso: true as const, produto: { id: produto.id, nome, categoriaId: dados.categoriaId, precoCentavos: produto.precoCentavos } };
     });
   });
 }
+
 export async function editarProdutoAction(dados: {
   id: number;
   nome: string;
@@ -125,7 +144,9 @@ export async function editarProdutoAction(dados: {
   return executarAcao(async () => {
     const operador = await exigirSessao(["CAIXA", "GERENTE"]);
     const nome = validarTexto(dados.nome, "nome do produto", 120);
-    validarInteiro(dados.id, "Produto"); validarInteiro(dados.categoriaId, "Categoria"); validarInteiro(dados.precoCentavos, "Preço");
+    validarInteiro(dados.id, "Produto");
+    validarInteiro(dados.categoriaId, "Categoria");
+    validarInteiro(dados.precoCentavos, "Preço");
     if (typeof dados.disponivel !== "boolean") throw new ErroRegra("Disponibilidade inválida.");
     return transacaoOperacional(async transacao => {
       const anterior = await transacao.orm.public.Produto.where({ id: dados.id, ativo: true }).first();
@@ -138,18 +159,26 @@ export async function editarProdutoAction(dados: {
         imagemUrl: dados.imagemUrl === undefined ? anterior.imagemUrl : dados.imagemUrl,
       });
       await transacao.orm.public.Produto.where({ id: dados.id }).update({
-        nome, categoriaId: dados.categoriaId, precoCentavos: dados.precoCentavos, disponivel: dados.disponivel,
+        nome,
+        categoriaId: dados.categoriaId,
+        precoCentavos: dados.precoCentavos,
+        disponivel: dados.disponivel,
         ...configuracaoEstoque,
       });
-      await registrarEventoComanda(transacao, operador.id, "EDICAO_PRODUTO", { produtoId: dados.id, anterior: { nome: anterior.nome, precoCentavos: anterior.precoCentavos },
-        atual: { nome, precoCentavos: dados.precoCentavos, categoriaId: dados.categoriaId, disponivel: dados.disponivel, ...configuracaoEstoque } });
+      await registrarEventoComanda(transacao, operador.id, "EDICAO_PRODUTO", {
+        produtoId: dados.id,
+        anterior: { nome: anterior.nome, precoCentavos: anterior.precoCentavos },
+        atual: { nome, precoCentavos: dados.precoCentavos, categoriaId: dados.categoriaId, disponivel: dados.disponivel, ...configuracaoEstoque },
+      });
       return { sucesso: true as const };
     });
   });
 }
+
 export async function excluirProdutoAction(produtoId: number) {
   return executarAcao(async () => {
-    const operador = await exigirSessao(["CAIXA", "GERENTE"]); validarInteiro(produtoId, "Produto");
+    const operador = await exigirSessao(["CAIXA", "GERENTE"]);
+    validarInteiro(produtoId, "Produto");
     return transacaoOperacional(async transacao => {
       const produto = await transacao.orm.public.Produto.where({ id: produtoId, ativo: true }).first();
       if (!produto) throw new ErroRegra("Produto inválido.");

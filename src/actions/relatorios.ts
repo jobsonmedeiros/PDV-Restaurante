@@ -3,6 +3,17 @@
 import { db } from "@/prisma/db";
 import { obterSessaoAtualAction } from "@/actions/autenticacao";
 
+export interface EvolucaoDiariaItem {
+  data: string;
+  dataCurta: string;
+  faturamentoCentavos: number;
+  quantidadeVendas: number;
+  almoco: number;
+  quentinha: number;
+  sucos: number;
+  produtos: Record<string, number>;
+}
+
 export interface RelatorioGerencialDados {
   dataInicio: string;
   dataFim: string;
@@ -32,6 +43,15 @@ export interface RelatorioGerencialDados {
     formasResumo: string;
     fechadaEm: string;
   }>;
+  evolucaoDiaria: EvolucaoDiariaItem[];
+}
+
+function formatarDiaLocal(dt: Date) {
+  return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, "0")}-${String(dt.getDate()).padStart(2, "0")}`;
+}
+
+function formatarDataCurta(iso: string) {
+  return `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
 }
 
 export async function obterRelatorioGerencialAction(
@@ -44,7 +64,7 @@ export async function obterRelatorioGerencialAction(
   }
 
   const hoje = new Date();
-  const dataPadrao = `${hoje.getFullYear()}-${String(hoje.getMonth() + 1).padStart(2, "0")}-${String(hoje.getDate()).padStart(2, "0")}`;
+  const dataPadrao = formatarDiaLocal(hoje);
   const inicioStr = dataInicioISO || dataPadrao;
   const fimStr = dataFimISO || dataPadrao;
 
@@ -108,6 +128,48 @@ export async function obterRelatorioGerencialAction(
     (i) => idsComandas.has(i.comandaId) && !i.cancelado
   );
 
+  // Agrupamento dia a dia (Almoço, Quentinha, Sucos e demais produtos)
+  const mapaDias = new Map<string, EvolucaoDiariaItem>();
+  const garantirDia = (dia: string) => {
+    let reg = mapaDias.get(dia);
+    if (!reg) {
+      reg = {
+        data: dia,
+        dataCurta: formatarDataCurta(dia),
+        faturamentoCentavos: 0,
+        quantidadeVendas: 0,
+        almoco: 0,
+        quentinha: 0,
+        sucos: 0,
+        produtos: {},
+      };
+      mapaDias.set(dia, reg);
+    }
+    return reg;
+  };
+
+  const diffDias = Math.round((fimData.getTime() - inicioData.getTime()) / (1000 * 60 * 60 * 24));
+  if (diffDias <= 62) {
+    const cursor = new Date(inicioData);
+    cursor.setHours(12, 0, 0, 0);
+    const limite = new Date(fimData);
+    limite.setHours(12, 0, 0, 0);
+    while (cursor <= limite) {
+      garantirDia(formatarDiaLocal(cursor));
+      cursor.setDate(cursor.getDate() + 1);
+    }
+  }
+
+  const mapaComandaDia = new Map<number, string>();
+  for (const c of comandasPeriodo) {
+    const dt = c.fechadaEm || c.abertaEm;
+    const dia = formatarDiaLocal(dt);
+    mapaComandaDia.set(c.id, dia);
+    const reg = garantirDia(dia);
+    reg.faturamentoCentavos += c.valorTotalCentavos;
+    reg.quantidadeVendas += 1;
+  }
+
   const mapaProdutos = new Map<string, { quantidadeTotal: number; valorTotalCentavos: number }>();
   for (const item of itensPeriodo) {
     const atual = mapaProdutos.get(item.nomeHistorico) || {
@@ -117,7 +179,18 @@ export async function obterRelatorioGerencialAction(
     atual.quantidadeTotal += item.quantidade;
     atual.valorTotalCentavos += item.subtotalCentavos;
     mapaProdutos.set(item.nomeHistorico, atual);
+
+    const dia = mapaComandaDia.get(item.comandaId);
+    if (dia) {
+      const reg = garantirDia(dia);
+      reg.produtos[item.nomeHistorico] = (reg.produtos[item.nomeHistorico] || 0) + item.quantidade;
+      if (/almo[çc]o/i.test(item.nomeHistorico)) reg.almoco += item.quantidade;
+      if (/quentinha/i.test(item.nomeHistorico)) reg.quentinha += item.quantidade;
+      if (/suco/i.test(item.nomeHistorico)) reg.sucos += item.quantidade;
+    }
   }
+
+  const evolucaoDiaria = Array.from(mapaDias.values()).sort((a, b) => a.data.localeCompare(b.data));
 
   const rankingProdutos = Array.from(mapaProdutos.entries())
     .map(([nome, info]) => ({
@@ -159,6 +232,7 @@ export async function obterRelatorioGerencialAction(
       totaisPorForma,
       rankingProdutos,
       ultimasVendas,
+      evolucaoDiaria,
     },
   };
 }
