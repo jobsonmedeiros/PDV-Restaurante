@@ -116,7 +116,7 @@ export default function PaginaLogin() {
   async function confirmarAcesso(e: React.FormEvent) {
     e.preventDefault();
     if (!selecionadoId) {
-      setErro("Selecione sua função para continuar.");
+      setErro("Selecione seu nome para continuar.");
       return;
     }
     if (!pin) {
@@ -196,17 +196,18 @@ export default function PaginaLogin() {
           <div className="texto-marca-login">
             <h1 id="titulo-login">Sistema PDV &amp; Caixa</h1>
             <p className="instrucao-login">
-              Selecione sua função e informe o PIN.
+              Selecione seu nome e informe o PIN.
             </p>
           </div>
         </div>
 
-        <div className="operadores-login" role="group" aria-label="Selecione sua função">
+        <div className="operadores-login" role="group" aria-label="Selecione seu nome">
           {operadores.map((operador) => (
             <button
               disabled={carregando}
               type="button"
               key={operador.id}
+              title={nomesFuncoes[operador.perfil]}
               className={selecionadoId === operador.id ? "selecionado" : ""}
               aria-pressed={selecionadoId === operador.id}
               onClick={() => {
@@ -215,7 +216,7 @@ export default function PaginaLogin() {
                 setErro("");
               }}
             >
-              <span>{nomesFuncoes[operador.perfil]}</span>
+              <span>{operador.nome}</span>
             </button>
           ))}
         </div>
