@@ -128,10 +128,12 @@ async function buscarDependencias(comandas: readonly DadosComandaComRelacoes[], 
       : Promise.resolve([]),
   ]);
   for (const turno of turnos) idsUsuarios.add(turno.operadorId);
-  const usuarios = await db.orm.public.Usuario
-    .where((usuario) => usuario.id.in([...idsUsuarios]))
-    .select("id", "nome", "perfil", "ativo", "criadoEm")
-    .all();
+  const usuarios = idsUsuarios.size
+    ? await db.orm.public.Usuario
+      .where((usuario) => usuario.id.in([...idsUsuarios]))
+      .select("id", "nome", "perfil", "ativo", "criadoEm")
+      .all()
+    : [];
 
   exigirCompatibilidade(produtos.length === idsProdutos.size, "Há produto ausente no banco local durante a sincronização.");
   exigirCompatibilidade(categorias.length === idsCategorias.size, "Há categoria ausente no banco local durante a sincronização.");
@@ -471,52 +473,58 @@ export class RepositorioSincronizacaoNuvem implements RepositorioSincronizacaoNu
         .all(),
     ]);
 
-    const dependencias = await buscarDependencias(comandas, movimentacoes);
-    await cliente.transaction(async (transacao) => {
-      for (const categoria of dependencias.categorias) await sincronizarCategoria(transacao, categoria);
-      for (const usuario of dependencias.usuarios) await sincronizarUsuario(transacao, usuario);
-      for (const mesa of dependencias.mesas) await sincronizarMesa(transacao, mesa);
-      for (const turno of dependencias.turnos) await sincronizarTurno(transacao, turno);
-      for (const produto of dependencias.produtos) await sincronizarProduto(transacao, produto);
-
-      for (const comanda of comandas) await sincronizarComanda(transacao, comanda);
-      for (const movimentacao of movimentacoes) {
-        const existente = await transacao.orm.public.MovimentacaoEstoque
-          .where({ id: movimentacao.id }).first();
-        if (existente) {
-          exigirCompatibilidade(mesmaMovimentacao(existente, movimentacao),
-            `Colisão de identidade na movimentação de estoque ${movimentacao.id}.`);
-          continue;
-        }
-        await aplicarMovimentacao(transacao, movimentacao, true);
-      }
-
-      const sequencias: (Parameters<typeof atualizarSequencia>[1])[] = [];
-      if (dependencias.categorias.length) sequencias.push("CategoriaProduto");
-      if (dependencias.mesas.length) sequencias.push("Mesa");
-      if (dependencias.usuarios.length) sequencias.push("Usuario");
-      if (dependencias.turnos.length) sequencias.push("TurnoCaixa");
-      if (dependencias.produtos.length) sequencias.push("Produto");
-      if (comandas.length) sequencias.push("Comanda");
-      if (comandas.some((comanda) => comanda.itens.length)) sequencias.push("ItemComanda");
-      if (comandas.some((comanda) => comanda.pagamentos.length)) sequencias.push("Pagamento");
-      if (comandas.some((comanda) => comanda.pagamentos.some((pagamento) => pagamento.eventosCedula.length))) {
-        sequencias.push("EventoCedula");
-      }
-      for (const tabela of sequencias) await atualizarSequencia(transacao, tabela);
-    });
-
     const sincronizadoEm = new Date();
-    await this.transacionar(async (transacao) => {
-      for (const comanda of comandas) {
-        await transacao.orm.public.Comanda.where({ id: comanda.id })
-          .update({ sincronizado: true, sincronizadoEm });
-      }
-      for (const movimentacao of movimentacoes) {
-        await transacao.orm.public.MovimentacaoEstoque.where({ id: movimentacao.id })
-          .update({ sincronizado: true, sincronizadoEm });
-      }
-    });
+    if (comandas.length || movimentacoes.length) {
+      const dependencias = await buscarDependencias(comandas, movimentacoes);
+      await cliente.transaction(async (transacao) => {
+        for (const categoria of dependencias.categorias) await sincronizarCategoria(transacao, categoria);
+        for (const usuario of dependencias.usuarios) await sincronizarUsuario(transacao, usuario);
+        for (const mesa of dependencias.mesas) await sincronizarMesa(transacao, mesa);
+        for (const turno of dependencias.turnos) await sincronizarTurno(transacao, turno);
+        for (const produto of dependencias.produtos) await sincronizarProduto(transacao, produto);
+
+        for (const comanda of comandas) await sincronizarComanda(transacao, comanda);
+        for (const movimentacao of movimentacoes) {
+          const existente = await transacao.orm.public.MovimentacaoEstoque
+            .where({ id: movimentacao.id }).first();
+          if (existente) {
+            exigirCompatibilidade(mesmaMovimentacao(existente, movimentacao),
+              `Colisão de identidade na movimentação de estoque ${movimentacao.id}.`);
+            continue;
+          }
+          await aplicarMovimentacao(transacao, movimentacao, true);
+        }
+
+        const sequencias: (Parameters<typeof atualizarSequencia>[1])[] = [];
+        if (dependencias.categorias.length) sequencias.push("CategoriaProduto");
+        if (dependencias.mesas.length) sequencias.push("Mesa");
+        if (dependencias.usuarios.length) sequencias.push("Usuario");
+        if (dependencias.turnos.length) sequencias.push("TurnoCaixa");
+        if (dependencias.produtos.length) sequencias.push("Produto");
+        if (comandas.length) sequencias.push("Comanda");
+        if (comandas.some((comanda) => comanda.itens.length)) sequencias.push("ItemComanda");
+        if (comandas.some((comanda) => comanda.pagamentos.length)) sequencias.push("Pagamento");
+        if (comandas.some((comanda) => comanda.pagamentos.some((pagamento) => pagamento.eventosCedula.length))) {
+          sequencias.push("EventoCedula");
+        }
+        for (const tabela of sequencias) await atualizarSequencia(transacao, tabela);
+      });
+
+      const idsComandas = comandas.map((comanda) => comanda.id);
+      const idsMovimentacoes = movimentacoes.map((movimentacao) => movimentacao.id);
+      await this.transacionar(async (transacao) => {
+        if (idsComandas.length) {
+          await transacao.orm.public.Comanda
+            .where((comanda) => comanda.id.in(idsComandas))
+            .update({ sincronizado: true, sincronizadoEm });
+        }
+        if (idsMovimentacoes.length) {
+          await transacao.orm.public.MovimentacaoEstoque
+            .where((movimentacao) => movimentacao.id.in(idsMovimentacoes))
+            .update({ sincronizado: true, sincronizadoEm });
+        }
+      });
+    }
 
     const movimentacoesNuvem = await cliente.orm.public.MovimentacaoEstoque
       .where({ sincronizado: false })
@@ -556,11 +564,11 @@ export class RepositorioSincronizacaoNuvem implements RepositorioSincronizacaoNu
           await aplicarMovimentacao(transacao, movimentacao, true);
         }
       });
+      const idsMovimentacoesNuvem = movimentacoesNuvem.map((movimentacao) => movimentacao.id);
       await cliente.transaction(async (transacao) => {
-        for (const movimentacao of movimentacoesNuvem) {
-          await transacao.orm.public.MovimentacaoEstoque.where({ id: movimentacao.id })
-            .update({ sincronizado: true, sincronizadoEm });
-        }
+        await transacao.orm.public.MovimentacaoEstoque
+          .where((movimentacao) => movimentacao.id.in(idsMovimentacoesNuvem))
+          .update({ sincronizado: true, sincronizadoEm });
       });
     }
 
