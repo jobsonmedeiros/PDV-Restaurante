@@ -47,7 +47,7 @@ type DadosComandaComRelacoes = DadosComanda & {
   pagamentos: (DadosPagamento & { eventosCedula: DadosEventoCedula[] })[];
 };
 
-const LIMITE_LOTE = 500;
+const LIMITE_LOTE = 100;
 
 function exigirCompatibilidade(condicao: boolean, mensagem: string): void {
   if (!condicao) throw new ErroRegra(mensagem);
@@ -199,9 +199,6 @@ async function atualizarSequencia(transacao: Transacao, tabela:
 }
 
 async function sincronizarCategoria(cliente: ClienteNuvemOuTransacao, categoria: DadosCategoria) {
-  const existente = await cliente.orm.public.CategoriaProduto.where({ id: categoria.id }).first();
-  exigirCompatibilidade(!existente || existente.nome === categoria.nome,
-    `Colisão de identidade na categoria ${categoria.id}.`);
   const mesmaNome = await cliente.orm.public.CategoriaProduto.where({ nome: categoria.nome }).first();
   exigirCompatibilidade(!mesmaNome || mesmaNome.id === categoria.id,
     `A categoria "${categoria.nome}" já existe com outro identificador na nuvem.`);
@@ -212,9 +209,6 @@ async function sincronizarCategoria(cliente: ClienteNuvemOuTransacao, categoria:
 }
 
 async function sincronizarMesa(cliente: ClienteNuvemOuTransacao, mesa: DadosMesa) {
-  const existente = await cliente.orm.public.Mesa.where({ id: mesa.id }).first();
-  exigirCompatibilidade(!existente || existente.numero === mesa.numero,
-    `Colisão de identidade na mesa ${mesa.id}.`);
   const mesmaNumero = await cliente.orm.public.Mesa.where({ numero: mesa.numero }).first();
   exigirCompatibilidade(!mesmaNumero || mesmaNumero.id === mesa.id,
     `O número da mesa ${mesa.numero} já pertence a outro identificador na nuvem.`);
@@ -270,12 +264,6 @@ async function sincronizarTurno(cliente: ClienteNuvemOuTransacao, turno: DadosTu
 }
 
 async function sincronizarProduto(cliente: ClienteNuvemOuTransacao, produto: DadosProduto) {
-  const existente = await cliente.orm.public.Produto.where({ id: produto.id }).first();
-  exigirCompatibilidade(!existente
-    || (existente.nome === produto.nome
-      && existente.categoriaId === produto.categoriaId
-      && existente.codigoRapido === produto.codigoRapido),
-  `Colisão de identidade no produto ${produto.id}.`);
   if (produto.codigoRapido !== null) {
     const mesmoCodigo = await cliente.orm.public.Produto.where({ codigoRapido: produto.codigoRapido }).first();
     exigirCompatibilidade(!mesmoCodigo || mesmoCodigo.id === produto.id,
@@ -303,6 +291,10 @@ async function sincronizarProduto(cliente: ClienteNuvemOuTransacao, produto: Dad
       precoCentavos: produto.precoCentavos,
       disponivel: produto.disponivel,
       ativo: produto.ativo,
+      controlarEstoque: produto.controlarEstoque,
+      estoqueMinimo: produto.estoqueMinimo,
+      descricaoEmbalagem: produto.descricaoEmbalagem,
+      imagemUrl: produto.imagemUrl,
     },
   });
 }
@@ -541,11 +533,8 @@ export class RepositorioSincronizacaoNuvem implements RepositorioSincronizacaoNu
     for (const produtoNuvem of produtosNuvem) {
       const produtoLocal = produtosLocais.find((produto) => produto.id === produtoNuvem.id);
       exigirCompatibilidade(
-        !!produtoLocal
-          && produtoLocal.nome === produtoNuvem.nome
-          && produtoLocal.categoriaId === produtoNuvem.categoriaId
-          && produtoLocal.codigoRapido === produtoNuvem.codigoRapido,
-        `O produto ${produtoNuvem.id} da nuvem não corresponde ao produto local.`,
+        !!produtoLocal,
+        `O produto ${produtoNuvem.id} da nuvem não foi encontrado no banco local.`,
       );
     }
     exigirCompatibilidade(produtosNuvem.length === idsProdutoNuvem.size,

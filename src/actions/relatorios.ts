@@ -46,8 +46,15 @@ export interface RelatorioGerencialDados {
   evolucaoDiaria: EvolucaoDiariaItem[];
 }
 
+const FUSO_RESTAURANTE = "America/Sao_Paulo";
+
 function formatarDiaLocal(dt: Date) {
-  return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, "0")}-${String(dt.getDate()).padStart(2, "0")}`;
+  return new Intl.DateTimeFormat("sv-SE", { timeZone: FUSO_RESTAURANTE }).format(dt);
+}
+
+function dataCalendarioValida(dataISO: string): boolean {
+  const calendario = new Date(`${dataISO}T00:00:00.000Z`);
+  return Number.isFinite(calendario.getTime()) && calendario.toISOString().slice(0, 10) === dataISO;
 }
 
 function formatarDataCurta(iso: string) {
@@ -69,16 +76,16 @@ export async function obterRelatorioGerencialAction(
   const fimStr = dataFimISO || dataPadrao;
 
   if (!/^\d{4}-\d{2}-\d{2}$/.test(inicioStr) || !/^\d{4}-\d{2}-\d{2}$/.test(fimStr) || inicioStr > fimStr) return { sucesso: false, erro: "Informe um período válido." };
-  const inicioData = new Date(`${inicioStr}T00:00:00`);
-  const fimData = new Date(`${fimStr}T23:59:59.999`);
-
-  if (!Number.isFinite(inicioData.getTime()) || !Number.isFinite(fimData.getTime()) || inicioData.getFullYear() !== Number(inicioStr.slice(0,4)) || inicioData.getMonth()+1 !== Number(inicioStr.slice(5,7)) || inicioData.getDate() !== Number(inicioStr.slice(8,10)) || fimData.getFullYear() !== Number(fimStr.slice(0,4)) || fimData.getMonth()+1 !== Number(fimStr.slice(5,7)) || fimData.getDate() !== Number(fimStr.slice(8,10))) return { sucesso: false, erro: "Data inválida." };
+  if (!dataCalendarioValida(inicioStr) || !dataCalendarioValida(fimStr)) return { sucesso: false, erro: "Data inválida." };
+  const inicioData = new Date(`${inicioStr}T00:00:00.000-03:00`);
+  const fimData = new Date(`${fimStr}T23:59:59.999-03:00`);
   const comandasFechadas = await db.orm.public.Comanda.where(c => c.status.in(["FECHADA", "CANCELADA"]))
     .where(c => c.fechadaEm.gte(inicioData)).where(c => c.fechadaEm.lte(fimData)).all();
   const comandasPeriodo = comandasFechadas.filter((c) => {
     const dt = c.fechadaEm || c.abertaEm;
     return dt >= inicioData && dt <= fimData;
   });
+  const comandasAtivas = comandasPeriodo.filter((c) => c.status === "FECHADA");
 
   const idsComandas = new Set(comandasPeriodo.map((c) => c.id));
   const todosPagamentos = idsComandas.size ? await db.orm.public.Pagamento.where(p => p.comandaId.in([...idsComandas])).all() : [];
@@ -115,17 +122,18 @@ export async function obterRelatorioGerencialAction(
     if (!dados.comandaId) continue;
     const pagamentos = dados.pagamentos ?? await db.orm.public.Pagamento.where({ comandaId: dados.comandaId }).all();
     for (const pagamento of pagamentos) if (pagamento.forma in totaisPorForma) totaisPorForma[pagamento.forma as keyof typeof totaisPorForma] -= pagamento.valorCentavos;
-    devolucoes.push({ codigo: dados.codigo ?? String(dados.comandaId), motivo: dados.motivo ?? "Estorno", valorCentavos: dados.totalCentavos ?? 0, data: log.criadoEm.toLocaleString("pt-BR") });
+    devolucoes.push({ codigo: dados.codigo ?? String(dados.comandaId), motivo: dados.motivo ?? "Estorno", valorCentavos: dados.totalCentavos ?? 0, data: log.criadoEm.toLocaleString("pt-BR", { timeZone: FUSO_RESTAURANTE }) });
   }
   const totalDevolucoesCentavos = devolucoes.reduce((soma, devolucao) => soma + devolucao.valorCentavos, 0);
   const faturamentoTotalCentavos = faturamentoBrutoCentavos - totalDevolucoesCentavos;
-  const quantidadeVendas = comandasPeriodo.length;
+  const quantidadeVendas = comandasAtivas.length;
   const ticketMedioCentavos =
     quantidadeVendas > 0 ? Math.round(faturamentoTotalCentavos / quantidadeVendas) : 0;
 
-  const todosItens = idsComandas.size ? await db.orm.public.ItemComanda.where(i => i.comandaId.in([...idsComandas])).all() : [];
+  const idsComandasAtivas = new Set(comandasAtivas.map((c) => c.id));
+  const todosItens = idsComandasAtivas.size ? await db.orm.public.ItemComanda.where(i => i.comandaId.in([...idsComandasAtivas])).all() : [];
   const itensPeriodo = todosItens.filter(
-    (i) => idsComandas.has(i.comandaId) && !i.cancelado
+    (i) => idsComandasAtivas.has(i.comandaId) && !i.cancelado
   );
 
   // Agrupamento dia a dia (Almoço, Quentinha, Sucos e demais produtos)
@@ -150,18 +158,16 @@ export async function obterRelatorioGerencialAction(
 
   const diffDias = Math.round((fimData.getTime() - inicioData.getTime()) / (1000 * 60 * 60 * 24));
   if (diffDias <= 62) {
-    const cursor = new Date(inicioData);
-    cursor.setHours(12, 0, 0, 0);
-    const limite = new Date(fimData);
-    limite.setHours(12, 0, 0, 0);
+    const cursor = new Date(`${inicioStr}T12:00:00.000Z`);
+    const limite = new Date(`${fimStr}T12:00:00.000Z`);
     while (cursor <= limite) {
-      garantirDia(formatarDiaLocal(cursor));
-      cursor.setDate(cursor.getDate() + 1);
+      garantirDia(cursor.toISOString().slice(0, 10));
+      cursor.setUTCDate(cursor.getUTCDate() + 1);
     }
   }
 
   const mapaComandaDia = new Map<number, string>();
-  for (const c of comandasPeriodo) {
+  for (const c of comandasAtivas) {
     const dt = c.fechadaEm || c.abertaEm;
     const dia = formatarDiaLocal(dt);
     mapaComandaDia.set(c.id, dia);
@@ -202,7 +208,7 @@ export async function obterRelatorioGerencialAction(
       || b.valorTotalCentavos - a.valorTotalCentavos
       || a.nome.localeCompare(b.nome, "pt-BR"));
 
-  const ultimasVendas = comandasPeriodo
+  const ultimasVendas = comandasAtivas
     .sort((a, b) => b.id - a.id)
     .map((c) => {
       const pgs = pagamentosPeriodo.filter((p) => p.comandaId === c.id);
@@ -216,7 +222,7 @@ export async function obterRelatorioGerencialAction(
           : c.nomeResponsavel,
         valorTotalCentavos: c.valorTotalCentavos,
         formasResumo,
-        fechadaEm: dt.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }),
+        fechadaEm: dt.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit", timeZone: FUSO_RESTAURANTE }),
       };
     });
 
