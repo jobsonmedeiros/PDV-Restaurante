@@ -13,6 +13,10 @@ export async function POST() {
       return NextResponse.json({ erro: erro.message }, { status: naoAutorizado ? 401 : 400 });
     }
     console.error("Falha na sincronização com a nuvem.", erro);
-    return NextResponse.json({ erro: "Não foi possível concluir a sincronização." }, { status: 500 });
+    const detalhe = erro instanceof Error ? erro.message : String(erro);
+    return NextResponse.json(
+      { erro: "Não foi possível concluir a sincronização.", detalhe },
+      { status: 500 },
+    );
   }
 }
