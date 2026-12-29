@@ -7,6 +7,7 @@ import { transacaoOperacional, calcularDinheiroEsperado } from "@/infrastructure
 import { obterTurnoAberto, registrarEventoComanda } from "@/infrastructure/database/comandas";
 import { validarInteiro, validarTexto } from "@/domain/services/Validacao";
 import { ErroRegra } from "@/domain/services/ErroRegra";
+import { CalculadoraFinanceira } from "@/domain/services/CalculadoraFinanceira";
 export interface DadosReciboVenda {
   id: number;
   codigoDiario: string;
@@ -73,19 +74,27 @@ export async function obterReciboVendaAction(
       valorCentavos: e.valorCentavos,
     }));
 
-  const totalRecebido = eventosCedula
-    .filter((e) => e.tipo === "RECEBI")
-    .reduce((acc, e) => acc + e.valorCentavos, 0);
-  const totalDevolvido = eventosCedula
-    .filter((e) => e.tipo === "DEVOLVI")
-    .reduce((acc, e) => acc + e.valorCentavos, 0);
-  const liquidoDinheiro = totalRecebido - totalDevolvido;
-
-  const totalEletronico = pagamentos
-    .filter((p) => p.forma !== "DINHEIRO")
-    .reduce((acc, p) => acc + p.valorCentavos, 0);
-
-  const trocoCentavos = Math.max(0, totalEletronico + liquidoDinheiro - comanda.valorTotalCentavos);
+  const movimentacoesNotas = eventosCedula.map((evento) => ({
+    ...evento,
+    id: String(evento.id),
+  }));
+  const pagamentosEletronicos = pagamentos.flatMap((pagamento) =>
+    pagamento.forma === "DINHEIRO"
+      ? []
+      : [{
+          id: String(pagamento.id),
+          forma: pagamento.forma,
+          valorCentavos: pagamento.valorCentavos,
+        }],
+  );
+  const totalRecebido = CalculadoraFinanceira.calcularTotalRecebidoDinheiroCentavos(movimentacoesNotas);
+  const totalDevolvido = CalculadoraFinanceira.calcularTotalDevolvidoDinheiroCentavos(movimentacoesNotas);
+  const liquidoDinheiro = CalculadoraFinanceira.calcularLiquidoDinheiroCentavos(movimentacoesNotas);
+  const trocoCentavos = CalculadoraFinanceira.calcularTrocoCentavos(
+    comanda.valorTotalCentavos,
+    pagamentosEletronicos,
+    movimentacoesNotas,
+  );
   const dt = comanda.fechadaEm || comanda.abertaEm;
 
   return {

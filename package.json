@@ -22,7 +22,6 @@
     "electron:build": "npm run build && node --require ./scripts/compilar-nsis.cjs ./node_modules/electron-builder/cli.js --win"
   },
   "dependencies": {
-    "@prisma/client": "^7.10.1",
     "@prisma/orm-postgres": "^8.0.0-rc.25",
     "bcryptjs": "^3.0.3",
     "dotenv": "^18.0.10",
