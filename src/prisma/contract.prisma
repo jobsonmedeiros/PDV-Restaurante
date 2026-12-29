@@ -48,6 +48,17 @@ enum TipoMovimentacaoEstoque {
   AJUSTE
 }
 
+enum StatusConsumoEquipe {
+  ABERTO
+  PAGO
+}
+
+enum FormaAcertoEquipe {
+  DESCONTO_SALARIO
+  PIX
+  DINHEIRO
+}
+
 model ConfiguracaoRestaurante {
   id           Int          @id @default(1)
   modoOperacao ModoOperacao @default(COMANDA_PAPEL)
@@ -71,6 +82,7 @@ model Usuario {
   logsAuditoria      LogAuditoria[]
   sessoes            SessaoAcesso[]
 }
+
 model CategoriaProduto {
   id       Int       @id @default(autoincrement())
   nome     String    @unique
@@ -111,35 +123,58 @@ model MovimentacaoCaixa {
 }
 
 model Produto {
-  id            Int              @id @default(autoincrement())
-  nome          String
-  categoriaId   Int
-  categoria     CategoriaProduto @relation(fields: [categoriaId], references: [id])
-  codigoRapido  String?          @unique
-  precoCentavos Int
-  disponivel    Boolean          @default(true)
-  ativo         Boolean          @default(true)
-  criadoEm      DateTime         @default(now())
-  itensComanda  ItemComanda[]
-  controlarEstoque Boolean       @default(false)
-  estoqueAtual  Int              @default(0)
-  estoqueMinimo Int              @default(0)
-  descricaoEmbalagem String?
-  imagemUrl     String?
+  id                   Int                   @id @default(autoincrement())
+  nome                 String
+  categoriaId          Int
+  categoria            CategoriaProduto      @relation(fields: [categoriaId], references: [id])
+  codigoRapido         String?               @unique
+  precoCentavos        Int
+  disponivel           Boolean               @default(true)
+  ativo                Boolean               @default(true)
+  criadoEm             DateTime              @default(now())
+  itensComanda         ItemComanda[]
+  controlarEstoque     Boolean               @default(false)
+  estoqueAtual         Int                   @default(0)
+  estoqueMinimo        Int                   @default(0)
+  descricaoEmbalagem   String?
+  imagemUrl            String?
   movimentacoesEstoque MovimentacaoEstoque[]
+  consumosEquipe       ConsumoEquipe[]
 }
 
 model MovimentacaoEstoque {
-  id            Uuid                    @id @onCreate(uuid())
-  produtoId     Int
-  produto       Produto                 @relation(fields: [produtoId], references: [id])
-  tipo          TipoMovimentacaoEstoque
-  quantidade    Int
+  id              Uuid                    @id @onCreate(uuid())
+  produtoId       Int
+  produto         Produto                 @relation(fields: [produtoId], references: [id])
+  tipo            TipoMovimentacaoEstoque
+  quantidade      Int
   variacaoEstoque Int?
-  observacao    String?
-  criadoEm      DateTime                @default(now())
-  sincronizado  Boolean                 @default(false)
-  sincronizadoEm DateTime?
+  observacao      String?
+  criadoEm        DateTime                @default(now())
+  sincronizado    Boolean                 @default(false)
+  sincronizadoEm  DateTime?
+}
+
+model ConsumoEquipe {
+  id                    Uuid                @id @onCreate(uuid())
+  pessoaNome            String
+  produtoId             Int?
+  produto               Produto?            @relation(fields: [produtoId], references: [id])
+  descricaoItem         String
+  quantidade            Int                 @default(1)
+  precoUnitarioCentavos Int
+  descontoPercentual    Int                 @default(0)
+  descontoCentavos      Int                 @default(0)
+  valorTotalCentavos    Int
+  observacao            String?
+  status                StatusConsumoEquipe @default(ABERTO)
+  formaAcerto           FormaAcertoEquipe?
+  criadoEm              DateTime            @default(now())
+  pagoEm                DateTime?
+  sincronizado          Boolean             @default(false)
+  sincronizadoEm        DateTime?
+  @@index([pessoaNome, status])
+  @@index([criadoEm])
 }
 
 model Comanda {

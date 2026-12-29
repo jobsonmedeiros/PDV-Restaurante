@@ -16,6 +16,10 @@
       "model": "ConfiguracaoRestaurante",
       "namespace": "public"
     },
+    "ConsumoEquipe": {
+      "model": "ConsumoEquipe",
+      "namespace": "public"
+    },
     "EventoCedula": {
       "model": "EventoCedula",
       "namespace": "public"
@@ -69,6 +73,23 @@
     "namespaces": {
       "public": {
         "enum": {
+          "FormaAcertoEquipe": {
+            "codecId": "pg/text@1",
+            "members": [
+              {
+                "name": "DESCONTO_SALARIO",
+                "value": "DESCONTO_SALARIO"
+              },
+              {
+                "name": "PIX",
+                "value": "PIX"
+              },
+              {
+                "name": "DINHEIRO",
+                "value": "DINHEIRO"
+              }
+            ]
+          },
           "FormaPagamento": {
             "codecId": "pg/text@1",
             "members": [
@@ -142,6 +163,19 @@
               {
                 "name": "CANCELADA",
                 "value": "CANCELADA"
+              }
+            ]
+          },
+          "StatusConsumoEquipe": {
+            "codecId": "pg/text@1",
+            "members": [
+              {
+                "name": "ABERTO",
+                "value": "ABERTO"
+              },
+              {
+                "name": "PAGO",
+                "value": "PAGO"
               }
             ]
           },
@@ -611,6 +645,215 @@
               },
               "namespaceId": "public",
               "table": "ConfiguracaoRestaurante"
+            }
+          },
+          "ConsumoEquipe": {
+            "fields": {
+              "criadoEm": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 3
+                  }
+                }
+              },
+              "descontoCentavos": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              },
+              "descontoPercentual": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              },
+              "descricaoItem": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "formaAcerto": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                },
+                "valueSet": {
+                  "entityKind": "enum",
+                  "entityName": "FormaAcertoEquipe",
+                  "namespaceId": "public",
+                  "plane": "domain"
+                }
+              },
+              "id": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/uuid@1",
+                  "kind": "scalar"
+                }
+              },
+              "observacao": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "pagoEm": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 3
+                  }
+                }
+              },
+              "pessoaNome": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "precoUnitarioCentavos": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              },
+              "produtoId": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              },
+              "quantidade": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              },
+              "sincronizado": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/bool@1",
+                  "kind": "scalar"
+                }
+              },
+              "sincronizadoEm": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 3
+                  }
+                }
+              },
+              "status": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                },
+                "valueSet": {
+                  "entityKind": "enum",
+                  "entityName": "StatusConsumoEquipe",
+                  "namespaceId": "public",
+                  "plane": "domain"
+                }
+              },
+              "valorTotalCentavos": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              }
+            },
+            "relations": {
+              "produto": {
+                "cardinality": "N:1",
+                "nullable": true,
+                "on": {
+                  "localFields": [
+                    "produtoId"
+                  ],
+                  "targetFields": [
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "Produto",
+                  "namespace": "public"
+                }
+              }
+            },
+            "storage": {
+              "fields": {
+                "criadoEm": {
+                  "column": "criadoEm"
+                },
+                "descontoCentavos": {
+                  "column": "descontoCentavos"
+                },
+                "descontoPercentual": {
+                  "column": "descontoPercentual"
+                },
+                "descricaoItem": {
+                  "column": "descricaoItem"
+                },
+                "formaAcerto": {
+                  "column": "formaAcerto"
+                },
+                "id": {
+                  "column": "id"
+                },
+                "observacao": {
+                  "column": "observacao"
+                },
+                "pagoEm": {
+                  "column": "pagoEm"
+                },
+                "pessoaNome": {
+                  "column": "pessoaNome"
+                },
+                "precoUnitarioCentavos": {
+                  "column": "precoUnitarioCentavos"
+                },
+                "produtoId": {
+                  "column": "produtoId"
+                },
+                "quantidade": {
+                  "column": "quantidade"
+                },
+                "sincronizado": {
+                  "column": "sincronizado"
+                },
+                "sincronizadoEm": {
+                  "column": "sincronizadoEm"
+                },
+                "status": {
+                  "column": "status"
+                },
+                "valorTotalCentavos": {
+                  "column": "valorTotalCentavos"
+                }
+              },
+              "namespaceId": "public",
+              "table": "ConsumoEquipe"
             }
           },
           "EventoCedula": {
@@ -1585,6 +1828,21 @@
                   "namespace": "public"
                 }
               },
+              "consumosEquipe": {
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": [
+                    "id"
+                  ],
+                  "targetFields": [
+                    "produtoId"
+                  ]
+                },
+                "to": {
+                  "model": "ConsumoEquipe",
+                  "namespace": "public"
+                }
+              },
               "itensComanda": {
                 "cardinality": "1:N",
                 "on": {
@@ -2484,6 +2742,201 @@
               },
               "foreignKeys": [],
               "indexes": [],
+              "primaryKey": {
+                "columns": [
+                  "id"
+                ]
+              },
+              "uniques": []
+            },
+            "ConsumoEquipe": {
+              "checks": [
+                {
+                  "expression": "\"formaAcerto\" IN ('DESCONTO_SALARIO', 'PIX', 'DINHEIRO')",
+                  "name": "ConsumoEquipe_formaAcerto_check_e4c2a370",
+                  "prefix": "ConsumoEquipe_formaAcerto_check"
+                },
+                {
+                  "expression": "\"status\" IN ('ABERTO', 'PAGO')",
+                  "name": "ConsumoEquipe_status_check_9a963809",
+                  "prefix": "ConsumoEquipe_status_check"
+                }
+              ],
+              "columns": {
+                "criadoEm": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "dataType": "pg/timestamptz",
+                  "default": {
+                    "expression": "now()",
+                    "kind": "function"
+                  },
+                  "nullable": false,
+                  "typeParams": {
+                    "precision": 3
+                  }
+                },
+                "descontoCentavos": {
+                  "codecId": "pg/int4@1",
+                  "dataType": "pg/int4",
+                  "default": {
+                    "kind": "literal",
+                    "value": 0
+                  },
+                  "nullable": false
+                },
+                "descontoPercentual": {
+                  "codecId": "pg/int4@1",
+                  "dataType": "pg/int4",
+                  "default": {
+                    "kind": "literal",
+                    "value": 0
+                  },
+                  "nullable": false
+                },
+                "descricaoItem": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": false
+                },
+                "formaAcerto": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": true,
+                  "valueSet": {
+                    "entityKind": "valueSet",
+                    "entityName": "FormaAcertoEquipe",
+                    "namespaceId": "public",
+                    "plane": "storage"
+                  }
+                },
+                "id": {
+                  "codecId": "pg/uuid@1",
+                  "dataType": "pg/uuid",
+                  "nullable": false
+                },
+                "observacao": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": true
+                },
+                "pagoEm": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "dataType": "pg/timestamptz",
+                  "nullable": true,
+                  "typeParams": {
+                    "precision": 3
+                  }
+                },
+                "pessoaNome": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": false
+                },
+                "precoUnitarioCentavos": {
+                  "codecId": "pg/int4@1",
+                  "dataType": "pg/int4",
+                  "nullable": false
+                },
+                "produtoId": {
+                  "codecId": "pg/int4@1",
+                  "dataType": "pg/int4",
+                  "nullable": true
+                },
+                "quantidade": {
+                  "codecId": "pg/int4@1",
+                  "dataType": "pg/int4",
+                  "default": {
+                    "kind": "literal",
+                    "value": 1
+                  },
+                  "nullable": false
+                },
+                "sincronizado": {
+                  "codecId": "pg/bool@1",
+                  "dataType": "pg/bool",
+                  "default": {
+                    "kind": "literal",
+                    "value": false
+                  },
+                  "nullable": false
+                },
+                "sincronizadoEm": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "dataType": "pg/timestamptz",
+                  "nullable": true,
+                  "typeParams": {
+                    "precision": 3
+                  }
+                },
+                "status": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "default": {
+                    "kind": "literal",
+                    "value": "ABERTO"
+                  },
+                  "nullable": false,
+                  "valueSet": {
+                    "entityKind": "valueSet",
+                    "entityName": "StatusConsumoEquipe",
+                    "namespaceId": "public",
+                    "plane": "storage"
+                  }
+                },
+                "valorTotalCentavos": {
+                  "codecId": "pg/int4@1",
+                  "dataType": "pg/int4",
+                  "nullable": false
+                }
+              },
+              "foreignKeys": [
+                {
+                  "index": {
+                    "name": "ConsumoEquipe_produtoId_idx_eb62fdb9"
+                  },
+                  "source": {
+                    "columns": [
+                      "produtoId"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "ConsumoEquipe"
+                  },
+                  "target": {
+                    "columns": [
+                      "id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "Produto"
+                  }
+                }
+              ],
+              "indexes": [
+                {
+                  "columns": [
+                    "criadoEm"
+                  ],
+                  "name": "ConsumoEquipe_criadoEm_idx_f1f7cf71",
+                  "prefix": "ConsumoEquipe_criadoEm_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
+                    "pessoaNome",
+                    "status"
+                  ],
+                  "name": "ConsumoEquipe_pessoaNome_status_idx_85f1e3b8",
+                  "prefix": "ConsumoEquipe_pessoaNome_status_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
+                    "produtoId"
+                  ],
+                  "name": "ConsumoEquipe_produtoId_idx_eb62fdb9",
+                  "prefix": "ConsumoEquipe_produtoId_idx",
+                  "unique": false
+                }
+              ],
               "primaryKey": {
                 "columns": [
                   "id"
@@ -3750,6 +4203,14 @@
             }
           },
           "valueSet": {
+            "FormaAcertoEquipe": {
+              "kind": "valueSet",
+              "values": [
+                "DESCONTO_SALARIO",
+                "PIX",
+                "DINHEIRO"
+              ]
+            },
             "FormaPagamento": {
               "kind": "valueSet",
               "values": [
@@ -3782,6 +4243,13 @@
                 "ABERTA",
                 "FECHADA",
                 "CANCELADA"
+              ]
+            },
+            "StatusConsumoEquipe": {
+              "kind": "valueSet",
+              "values": [
+                "ABERTO",
+                "PAGO"
               ]
             },
             "StatusTurno": {
@@ -3821,10 +4289,10 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "91c1bb5989c29494f35febcf8fc75e7d8d4a3b7c5730cca2a9833aa0fff3841d"
+    "storageHash": "6c044b7e0fbc86484360c70bb1218aba5dba32444fed496c4904f60624498f62"
   },
   "execution": {
-    "executionHash": "3cd44e9e0cd26dc4d1aa9aca6b8c8a4d11d51f792faf837c23abd208dda7f29f",
+    "executionHash": "723b310bb5af613f456475641fbd16b23a38d8d3c3cce960d1ab84ce789b6013",
     "mutations": {
       "defaults": [
         {
@@ -3845,6 +4313,17 @@
           "ref": {
             "entry": "ConfiguracaoRestaurante",
             "field": "atualizadoEm",
+            "namespace": "public"
+          }
+        },
+        {
+          "onCreate": {
+            "id": "uuidv4",
+            "kind": "generator"
+          },
+          "ref": {
+            "entry": "ConsumoEquipe",
+            "field": "id",
             "namespace": "public"
           }
         },
