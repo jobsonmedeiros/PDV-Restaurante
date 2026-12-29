@@ -1,6 +1,6 @@
 // Somente dados operacionais. Cadastros, configuração e sequências são preservados.
 export const tabelasOperacionais = [
-  "EventoCedula", "Pagamento", "ItemComanda", "Comanda", "MovimentacaoCaixa",
+  "ConsumoEquipe", "EventoCedula", "Pagamento", "ItemComanda", "Comanda", "MovimentacaoCaixa",
   "TurnoCaixa", "LogAuditoria", "SessaoAcesso", "TentativaAcesso",
 ];
 const tabelasPreservadas = ["ConfiguracaoRestaurante", "Usuario", "Produto", "CategoriaProduto", "Mesa"];

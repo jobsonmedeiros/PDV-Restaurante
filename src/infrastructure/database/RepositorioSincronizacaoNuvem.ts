@@ -42,6 +42,11 @@ type DadosProduto = Pick<Models.public_Produto,
 type DadosMovimentacao = Pick<Models.public_MovimentacaoEstoque,
   | "id" | "produtoId" | "tipo" | "quantidade" | "variacaoEstoque" | "observacao" | "criadoEm"
 >;
+type DadosConsumoEquipe = Pick<Models.public_ConsumoEquipe,
+  | "id" | "pessoaNome" | "produtoId" | "descricaoItem" | "quantidade"
+  | "precoUnitarioCentavos" | "descontoPercentual" | "descontoCentavos" | "valorTotalCentavos"
+  | "observacao" | "status" | "formaAcerto" | "criadoEm" | "pagoEm"
+>;
 type DadosComandaComRelacoes = DadosComanda & {
   itens: DadosItem[];
   pagamentos: (DadosPagamento & { eventosCedula: DadosEventoCedula[] })[];
@@ -93,8 +98,15 @@ function exigirSaldoSeguro(saldo: number, variacao: number, produtoId: number): 
   return resultado;
 }
 
-async function buscarDependencias(comandas: readonly DadosComandaComRelacoes[], movimentacoes: readonly DadosMovimentacao[]) {
+async function buscarDependencias(
+  comandas: readonly DadosComandaComRelacoes[],
+  movimentacoes: readonly DadosMovimentacao[],
+  consumos: readonly DadosConsumoEquipe[],
+) {
   const idsProdutos = new Set<number>(movimentacoes.map((item) => item.produtoId));
+  for (const consumo of consumos) {
+    if (consumo.produtoId !== null) idsProdutos.add(consumo.produtoId);
+  }
   const idsTurnos = new Set<number>();
   const idsMesas = new Set<number>();
   const idsUsuarios = new Set<number>();
@@ -439,6 +451,40 @@ async function sincronizarComanda(cliente: ClienteNuvemOuTransacao, comanda: Dad
   }
 }
 
+async function sincronizarConsumoEquipe(
+  cliente: ClienteNuvemOuTransacao,
+  consumo: DadosConsumoEquipe,
+  sincronizadoEm: Date,
+) {
+  await cliente.orm.public.ConsumoEquipe.where({ id: consumo.id }).upsert({
+    create: {
+      id: consumo.id,
+      pessoaNome: consumo.pessoaNome,
+      produtoId: consumo.produtoId,
+      descricaoItem: consumo.descricaoItem,
+      quantidade: consumo.quantidade,
+      precoUnitarioCentavos: consumo.precoUnitarioCentavos,
+      descontoPercentual: consumo.descontoPercentual,
+      descontoCentavos: consumo.descontoCentavos,
+      valorTotalCentavos: consumo.valorTotalCentavos,
+      observacao: consumo.observacao,
+      status: consumo.status,
+      formaAcerto: consumo.formaAcerto,
+      criadoEm: consumo.criadoEm,
+      pagoEm: consumo.pagoEm,
+      sincronizado: true,
+      sincronizadoEm,
+    },
+    update: {
+      status: consumo.status,
+      formaAcerto: consumo.formaAcerto,
+      pagoEm: consumo.pagoEm,
+      sincronizado: true,
+      sincronizadoEm,
+    },
+  });
+}
+
 export class RepositorioSincronizacaoNuvem implements RepositorioSincronizacaoNuvemPort {
   constructor(
     private readonly identificar: typeof exigirSessao = () => exigirSessao(),
@@ -450,7 +496,7 @@ export class RepositorioSincronizacaoNuvem implements RepositorioSincronizacaoNu
     const cliente = obterClienteNuvem();
     if (!cliente) throw new ErroRegra("A sincronização com a nuvem não está configurada neste ambiente.");
 
-    const [comandas, movimentacoes] = await Promise.all([
+    const [comandas, movimentacoes, consumos] = await Promise.all([
       db.orm.public.Comanda
         .where({ status: "FECHADA", sincronizado: false })
         .orderBy((comanda) => comanda.id.asc())
@@ -463,11 +509,16 @@ export class RepositorioSincronizacaoNuvem implements RepositorioSincronizacaoNu
         .orderBy((movimentacao) => movimentacao.criadoEm.asc())
         .limit(LIMITE_LOTE)
         .all(),
+      db.orm.public.ConsumoEquipe
+        .where({ sincronizado: false })
+        .orderBy((consumo) => consumo.criadoEm.asc())
+        .limit(LIMITE_LOTE)
+        .all(),
     ]);
 
     const sincronizadoEm = new Date();
-    if (comandas.length || movimentacoes.length) {
-      const dependencias = await buscarDependencias(comandas, movimentacoes);
+    if (comandas.length || movimentacoes.length || consumos.length) {
+      const dependencias = await buscarDependencias(comandas, movimentacoes, consumos);
       await cliente.transaction(async (transacao) => {
         for (const categoria of dependencias.categorias) await sincronizarCategoria(transacao, categoria);
         for (const usuario of dependencias.usuarios) await sincronizarUsuario(transacao, usuario);
@@ -485,6 +536,9 @@ export class RepositorioSincronizacaoNuvem implements RepositorioSincronizacaoNu
             continue;
           }
           await aplicarMovimentacao(transacao, movimentacao, true);
+        }
+        for (const consumo of consumos) {
+          await sincronizarConsumoEquipe(transacao, consumo, sincronizadoEm);
         }
 
         const sequencias: (Parameters<typeof atualizarSequencia>[1])[] = [];
@@ -504,16 +558,22 @@ export class RepositorioSincronizacaoNuvem implements RepositorioSincronizacaoNu
 
       const idsComandas = comandas.map((comanda) => comanda.id);
       const idsMovimentacoes = movimentacoes.map((movimentacao) => movimentacao.id);
+      const idsConsumos = consumos.map((consumo) => consumo.id);
       await this.transacionar(async (transacao) => {
         if (idsComandas.length) {
           await transacao.orm.public.Comanda
             .where((comanda) => comanda.id.in(idsComandas))
-            .update({ sincronizado: true, sincronizadoEm });
+            .updateAll({ sincronizado: true, sincronizadoEm });
         }
         if (idsMovimentacoes.length) {
           await transacao.orm.public.MovimentacaoEstoque
             .where((movimentacao) => movimentacao.id.in(idsMovimentacoes))
-            .update({ sincronizado: true, sincronizadoEm });
+            .updateAll({ sincronizado: true, sincronizadoEm });
+        }
+        if (idsConsumos.length) {
+          await transacao.orm.public.ConsumoEquipe
+            .where((consumo) => consumo.id.in(idsConsumos))
+            .updateAll({ sincronizado: true, sincronizadoEm });
         }
       });
     }
@@ -557,13 +617,13 @@ export class RepositorioSincronizacaoNuvem implements RepositorioSincronizacaoNu
       await cliente.transaction(async (transacao) => {
         await transacao.orm.public.MovimentacaoEstoque
           .where((movimentacao) => movimentacao.id.in(idsMovimentacoesNuvem))
-          .update({ sincronizado: true, sincronizadoEm });
+          .updateAll({ sincronizado: true, sincronizadoEm });
       });
     }
 
     const status = await this.consultarStatusSemIdentificar(cliente);
     return {
-      sincronizadas: comandas.length + movimentacoes.length + movimentacoesNuvem.length,
+      sincronizadas: comandas.length + movimentacoes.length + consumos.length + movimentacoesNuvem.length,
       pendentes: status.pendentes,
       ultimaSincronizacao: sincronizadoEm,
     };
@@ -578,22 +638,24 @@ export class RepositorioSincronizacaoNuvem implements RepositorioSincronizacaoNu
 
   async contarPendentesLocais(): Promise<number> {
     await this.identificar();
-    const [comandas, movimentacoes] = await Promise.all([
+    const [comandas, movimentacoes, consumos] = await Promise.all([
       db.orm.public.Comanda.where({ status: "FECHADA", sincronizado: false }).all(),
       db.orm.public.MovimentacaoEstoque.where({ sincronizado: false }).all(),
+      db.orm.public.ConsumoEquipe.where({ sincronizado: false }).all(),
     ]);
-    return comandas.length + movimentacoes.length;
+    return comandas.length + movimentacoes.length + consumos.length;
   }
 
   private async consultarStatusSemIdentificar(cliente: ClienteNuvem): Promise<StatusSincronizacaoNuvem> {
-    const [comandas, movimentacoesLocais, movimentacoesNuvem] = await Promise.all([
+    const [comandas, movimentacoesLocais, consumosLocais, movimentacoesNuvem] = await Promise.all([
       db.orm.public.Comanda.where({ status: "FECHADA", sincronizado: false }).all(),
       db.orm.public.MovimentacaoEstoque.where({ sincronizado: false }).all(),
+      db.orm.public.ConsumoEquipe.where({ sincronizado: false }).all(),
       cliente.orm.public.MovimentacaoEstoque.where({ sincronizado: false }).all(),
     ]);
     return {
       nuvemAtiva: true,
-      pendentes: comandas.length + movimentacoesLocais.length + movimentacoesNuvem.length,
+      pendentes: comandas.length + movimentacoesLocais.length + consumosLocais.length + movimentacoesNuvem.length,
     };
   }
 }

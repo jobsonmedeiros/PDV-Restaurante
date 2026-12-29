@@ -21,6 +21,7 @@ import {
   type FiltroStatusConsumo,
   type FormaAcertoEquipe,
 } from "@/actions/consumoEquipe";
+import { CalculadoraFinanceira } from "@/domain/services/CalculadoraFinanceira";
 
 const DESCONTOS_RAPIDOS = [0, 10, 20, 30, 50];
 
@@ -42,10 +43,11 @@ function formatarDataHora(iso: string): string {
 }
 
 function converterParaCentavos(texto: string): number {
-  const limpo = texto.trim().replace(/^R\$\s*/, "").replaceAll(".", "").replace(",", ".");
-  const numero = Number(limpo);
-  if (!Number.isFinite(numero) || numero <= 0) return 0;
-  return Math.round(numero * 100);
+  return CalculadoraFinanceira.converterTextoParaCentavos(texto);
+}
+
+function chavePessoa(nome: string): string {
+  return nome.trim().replace(/\s+/g, " ").toLocaleLowerCase("pt-BR");
 }
 
 function rotuloForma(forma: FormaAcertoEquipe | null): string {
@@ -81,7 +83,11 @@ export default function PaginaConsumoEquipe() {
     setCarregando(true);
     try {
       const resposta = await listarConsumoEquipeAction(status);
-      setDados(resposta);
+      if (!resposta.sucesso) {
+        setMensagem({ tipo: "erro", texto: resposta.erro });
+        return;
+      }
+      setDados(resposta.dados);
     } catch (erro) {
       setMensagem({
         tipo: "erro",
@@ -123,7 +129,8 @@ export default function PaginaConsumoEquipe() {
   const registrosExibidos = useMemo(() => {
     const lista = dados?.registros ?? [];
     if (filtroPessoa === "TODAS") return lista;
-    return lista.filter((r) => r.pessoaNome === filtroPessoa);
+    const alvo = chavePessoa(filtroPessoa);
+    return lista.filter((r) => chavePessoa(r.pessoaNome) === alvo);
   }, [dados, filtroPessoa]);
 
   async function aoRegistrar(e: React.FormEvent) {
@@ -132,7 +139,7 @@ export default function PaginaConsumoEquipe() {
     setSalvando(true);
     setMensagem(null);
     try {
-      await registrarConsumoEquipeAction({
+      const resposta = await registrarConsumoEquipeAction({
         pessoaNome,
         produtoId: modoManual ? null : produtoId,
         descricaoManual,
@@ -141,6 +148,10 @@ export default function PaginaConsumoEquipe() {
         descontoPercentual,
         observacao,
       });
+      if (!resposta.sucesso) {
+        setMensagem({ tipo: "erro", texto: resposta.erro });
+        return;
+      }
       setMensagem({ tipo: "ok", texto: "Consumo registrado com sucesso." });
       setQuantidade(1);
       setDescontoPercentual(0);
@@ -164,7 +175,11 @@ export default function PaginaConsumoEquipe() {
     setSalvando(true);
     setMensagem(null);
     try {
-      await quitarConsumoPessoaAction(nome, formaAcerto);
+      const resposta = await quitarConsumoPessoaAction(nome, formaAcerto);
+      if (!resposta.sucesso) {
+        setMensagem({ tipo: "erro", texto: resposta.erro });
+        return;
+      }
       setQuitandoPessoa(null);
       setMensagem({ tipo: "ok", texto: `Conta de ${nome} marcada como paga.` });
       await carregar(filtroStatus);
@@ -183,7 +198,11 @@ export default function PaginaConsumoEquipe() {
     setSalvando(true);
     setMensagem(null);
     try {
-      await excluirConsumoEquipeAction(id);
+      const resposta = await excluirConsumoEquipeAction(id);
+      if (!resposta.sucesso) {
+        setMensagem({ tipo: "erro", texto: resposta.erro });
+        return;
+      }
       setConfirmandoExclusaoId(null);
       setMensagem({ tipo: "ok", texto: "Lançamento excluído." });
       await carregar(filtroStatus);
