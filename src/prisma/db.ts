@@ -6,7 +6,10 @@ import contractJson from './contract.json' with { type: 'json' };
 
 export const contract = contractFromJson<Contract>(contractJson);
 
+const url = process.env['DATABASE_URL']?.trim();
+if (!url) throw new Error('Configure DATABASE_URL com a conexão do PostgreSQL local.');
+
 export const db = postgres({
   contract,
-  url: process.env['DATABASE_URL']!,
+  url,
 });

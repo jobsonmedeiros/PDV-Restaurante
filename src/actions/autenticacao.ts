@@ -3,13 +3,26 @@ import bcrypt from "bcryptjs";
 import { db } from "@/prisma/db";
 import { transacaoOperacional } from "@/infrastructure/database/transacao";
 import { criarSessao, exigirSessao, obterSessao, revogarSessao, type SessaoOperador } from "@/infrastructure/security/sessao";
+import { criarChaveTentativaGerente, criarChaveTentativaLogin } from "@/infrastructure/security/IdentificadorTentativaAcesso";
 export type { PerfilUsuario, SessaoOperador } from "@/infrastructure/security/sessao";
 
-/** Limite persistente e global; não confia em IP informado pelo navegador. */
-async function conferirPin(pin: string, somenteGerente: boolean, usuarioId?: number) {
+async function conferirPin(pin: string, somenteGerente: boolean, usuarioId?: number, solicitanteId?: number) {
   if (typeof pin !== "string" || !/^\d{4,8}$/.test(pin)) return null;
+  if (usuarioId !== undefined && (!Number.isSafeInteger(usuarioId) || usuarioId < 1)) return null;
   return transacaoOperacional(async (transacao) => {
-    const chave = somenteGerente ? "autorizacao-gerente" : "login";
+    let consulta = transacao.orm.public.Usuario.where({ ativo: true });
+    if (somenteGerente) consulta = consulta.where({ perfil: "GERENTE" });
+    if (usuarioId !== undefined) consulta = consulta.where({ id: usuarioId });
+    const usuarios = await consulta.all();
+    if (!usuarios.length) return null;
+
+    let chave: string;
+    if (somenteGerente) {
+      if (solicitanteId === undefined) throw new Error("A sessão solicitante é necessária para limitar tentativas de gerente.");
+      chave = criarChaveTentativaGerente(solicitanteId);
+    } else {
+      chave = criarChaveTentativaLogin(usuarioId);
+    }
     const agora = new Date();
     const tentativa = await transacao.orm.public.TentativaAcesso.where({ chave }).first();
     const naJanela = tentativa && agora.getTime() - tentativa.inicioJanela.getTime() < 60000;
@@ -17,10 +30,6 @@ async function conferirPin(pin: string, somenteGerente: boolean, usuarioId?: num
     const valores = { quantidade: naJanela ? tentativa.quantidade + 1 : 1, inicioJanela: naJanela ? tentativa.inicioJanela : agora };
     if (tentativa) await transacao.orm.public.TentativaAcesso.where({ chave }).update(valores);
     else await transacao.orm.public.TentativaAcesso.create({ chave, ...valores });
-    let consulta = transacao.orm.public.Usuario.where({ ativo: true });
-    if (somenteGerente) consulta = consulta.where({ perfil: "GERENTE" });
-    if (usuarioId !== undefined) consulta = consulta.where({ id: usuarioId });
-    const usuarios = await consulta.all();
     for (const usuario of usuarios) if (await bcrypt.compare(pin, usuario.pinHash)) return usuario;
     return null;
   });
@@ -37,8 +46,8 @@ export async function autenticarOperadorAction(pin: string, apenasCaixaOuGerente
 export async function obterSessaoAtualAction() { return obterSessao(); }
 export async function encerrarSessaoAction() { await revogarSessao(); }
 export async function validarPinGerenteAction(pin: string): Promise<{ valido: boolean; gerente?: SessaoOperador }> {
-  await exigirSessao();
-  const gerente = await conferirPin(pin, true);
+  const solicitante = await exigirSessao();
+  const gerente = await conferirPin(pin, true, undefined, solicitante.id);
   return gerente ? { valido: true, gerente: { id: gerente.id, nome: gerente.nome, perfil: "GERENTE" } } : { valido: false };
 }
 export async function listarOperadoresAtivosAction() {

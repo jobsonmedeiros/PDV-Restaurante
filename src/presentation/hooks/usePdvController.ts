@@ -342,13 +342,19 @@ export function usePdvController() {
     if (modoOperacao === "PEDIDOS_SALAO") {
       const resultado = await cancelarItemComandaAction(Number(itemId));
       if (!resultado.sucesso && "exigePinGerente" in resultado && resultado.exigePinGerente) {
-        setModalPin({ aberto: true, titulo: "Autorizar cancelamento", descricao: resultado.erro, erro: null,
+        setModalPin({ aberto: true, titulo: "Autorizar cancelamento",
+          descricao: resultado.erro ?? "Informe o PIN do gerente para cancelar este item.", erro: null,
           acaoPendente: async pin => {
             const tentativa = await cancelarItemComandaAction(Number(itemId), pin);
-            if (!tentativa.sucesso) { setModalPin(m => ({ ...m, erro: tentativa.erro })); return; }
+            if (!tentativa.sucesso) {
+              setModalPin(m => ({ ...m, erro: tentativa.erro ?? "Não foi possível confirmar a autorização." }));
+              return;
+            }
             setModalPin(m => ({ ...m, aberto: false })); await sincronizarComBanco();
           } });
-      } else if (!resultado.sucesso) setAvisoTela({ tipo: "erro", texto: resultado.erro });
+      } else if (!resultado.sucesso) {
+        setAvisoTela({ tipo: "erro", texto: resultado.erro ?? "Não foi possível cancelar o item." });
+      }
       await sincronizarComBanco(); return;
     }
     const resultado = await removerItemUseCase.executar({

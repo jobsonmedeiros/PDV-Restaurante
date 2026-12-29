@@ -10,7 +10,7 @@
     "lint": "eslint src scripts next.config.ts prisma.config.ts",
     "postinstall": "prisma skills sync || exit 0",
     "contract:emit": "prisma contract emit",
-    "test": "node --import ./scripts/registrar-typescript.mjs --test src/domain/services/*.test.ts",
+    "test": "node --import ./scripts/registrar-typescript.mjs --test src/domain/services/*.test.ts src/application/use-cases/*.test.ts src/infrastructure/security/*.test.ts",
     "test:integracao": "node --import ./scripts/registrar-typescript.mjs --test src/infrastructure/database/*.test.ts",
     "typecheck": "tsc --noEmit --incremental false",
     "prebuild": "prisma contract emit",

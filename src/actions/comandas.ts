@@ -4,9 +4,13 @@ import { validarPinGerenteAction } from "@/actions/autenticacao";
 import { exigirSessao } from "@/infrastructure/security/sessao";
 import { executarAcao } from "@/infrastructure/security/executarAcao";
 import { transacaoOperacional } from "@/infrastructure/database/transacao";
-import { gerarCodigoDiario, obterTurnoAberto, registrarEventoComanda, validarMesa } from "@/infrastructure/database/comandas";
-import { validarInteiro, validarTexto } from "@/domain/services/Validacao";
+import { obterTurnoAberto, registrarEventoComanda } from "@/infrastructure/database/comandas";
+import { validarInteiro } from "@/domain/services/Validacao";
 import { ErroRegra } from "@/domain/services/ErroRegra";
+import { AbrirComandaUseCase } from "@/application/use-cases/AbrirComandaUseCase";
+import { LancarItemComandaUseCase } from "@/application/use-cases/LancarItemComandaUseCase";
+import { CancelarItemComandaUseCase } from "@/application/use-cases/CancelarItemComandaUseCase";
+import { RepositorioComandas } from "@/infrastructure/database/RepositorioComandas";
 
 export interface ItemComandaResumo {
   id: number;
@@ -57,16 +61,11 @@ export async function listarComandasAbertasPainelAction(): Promise<ComandaPainel
 export async function abrirComandaAction(dados: { numeroMesa: number | null; nomeResponsavel: string; numeroComandaPapel?: string }) {
   return executarAcao(async () => {
     const operador = await exigirSessao(["GERENTE", "CAIXA", "GARCOM", "BUFE"]);
-    const nome = validarTexto(dados.nomeResponsavel, "nome do responsável", 100);
-    return transacaoOperacional(async transacao => {
-      const configuracao = await transacao.orm.public.ConfiguracaoRestaurante.where({ id: 1 }).first();
-      if (configuracao!.modoOperacao !== "PEDIDOS_SALAO") throw new ErroRegra("O restaurante está no modo Comanda de Papel. Registre a venda no PDV.");
-      const turno = await obterTurnoAberto(transacao);
-      const mesaId = await validarMesa(transacao, dados.numeroMesa);
-      const comanda = await transacao.orm.public.Comanda.create({ codigoDiario: await gerarCodigoDiario(transacao, "S"),
-        mesaId, turnoId: turno.id, criadoPorId: operador.id, nomeResponsavel: nome, status: "ABERTA", valorTotalCentavos: 0 });
-      await registrarEventoComanda(transacao, operador.id, "ABERTURA_COMANDA", { comandaId: comanda.id, codigo: comanda.codigoDiario, mesa: dados.numeroMesa, responsavel: nome });
-      return { sucesso: true as const, comandaId: comanda.id, codigoDiario: comanda.codigoDiario };
+    return new AbrirComandaUseCase(new RepositorioComandas()).executar({
+      numeroMesa: dados.numeroMesa,
+      nomeResponsavel: dados.nomeResponsavel,
+      operadorId: operador.id,
+      operadorNome: operador.nome,
     });
   });
 }
@@ -74,25 +73,10 @@ export async function abrirComandaAction(dados: { numeroMesa: number | null; nom
 export async function lancarItemComandaAction(dados: { comandaId: number; produtoId: number; quantidade: number; observacao?: string }) {
   return executarAcao(async () => {
     const operador = await exigirSessao(["GERENTE", "CAIXA", "GARCOM", "BUFE"]);
-    validarInteiro(dados.comandaId, "Comanda"); validarInteiro(dados.produtoId, "Produto"); validarInteiro(dados.quantidade, "Quantidade", 1, 10000);
-    const observacao = dados.observacao === undefined || dados.observacao === "" ? null : validarTexto(dados.observacao, "observação", 500);
-    return transacaoOperacional(async transacao => {
-      const turno = await obterTurnoAberto(transacao);
-      const comanda = await transacao.orm.public.Comanda.where({ id: dados.comandaId, status: "ABERTA", turnoId: turno.id }).first();
-      if (!comanda) throw new ErroRegra("Comanda encerrada ou indisponível.");
-      const produto = await transacao.orm.public.Produto.where({ id: dados.produtoId, ativo: true, disponivel: true }).first();
-      if (!produto) throw new ErroRegra("Produto indisponível.");
-      const categoria = await transacao.orm.public.CategoriaProduto.where({ id: produto.categoriaId, ativa: true }).first();
-      if (!categoria) throw new ErroRegra("Categoria indisponível.");
-      const subtotal = produto.precoCentavos * dados.quantidade;
-      validarInteiro(subtotal, "Subtotal"); validarInteiro(comanda.valorTotalCentavos + subtotal, "Total");
-      const item = await transacao.orm.public.ItemComanda.create({ comandaId: comanda.id, produtoId: produto.id,
-        nomeHistorico: produto.nome, quantidade: dados.quantidade, precoUnitarioCentavos: produto.precoCentavos,
-        subtotalCentavos: subtotal, observacao, autorId: operador.id, autorNome: operador.nome });
-      await transacao.orm.public.Comanda.where({ id: comanda.id }).update({ valorTotalCentavos: comanda.valorTotalCentavos + subtotal, versao: comanda.versao + 1 });
-      await registrarEventoComanda(transacao, operador.id, "INCLUSAO_ITEM", { comandaId: comanda.id, codigo: comanda.codigoDiario, mesaId: comanda.mesaId,
-        responsavel: comanda.nomeResponsavel, itemId: item.id, produto: produto.nome, quantidade: item.quantidade, autor: operador.nome });
-      return { sucesso: true as const };
+    return new LancarItemComandaUseCase(new RepositorioComandas()).executar({
+      ...dados,
+      operadorId: operador.id,
+      operadorNome: operador.nome,
     });
   });
 }
@@ -121,34 +105,17 @@ export async function marcarItemEntregueAction(itemId: number, quantidade?: numb
 
 export async function cancelarItemComandaAction(itemId: number, pinGerente?: string) {
   return executarAcao(async () => {
-    const operador = await exigirSessao(["GERENTE", "CAIXA", "GARCOM", "BUFE"]); validarInteiro(itemId, "Item");
-    const itemAnterior = await db.orm.public.ItemComanda.where({ id: itemId }).first();
-    if (!itemAnterior) throw new ErroRegra("Item inexistente.");
-    let gerenteId: number | null = null;
-    if (itemAnterior.autorId !== operador.id || pinGerente !== undefined) {
-      if (!pinGerente) return { sucesso: false as const, exigePinGerente: true, erro: "Informe o PIN do gerente para remover o item de outro colaborador." };
-      const autorizacao = await validarPinGerenteAction(pinGerente);
-      if (!autorizacao.valido || !autorizacao.gerente) return { sucesso: false as const, exigePinGerente: true, erro: "PIN inválido ou limite de tentativas atingido." };
-      gerenteId = autorizacao.gerente.id;
-    }
-    return transacaoOperacional(async transacao => {
-      const turno = await transacao.orm.public.TurnoCaixa.where({ status: "ABERTO" }).first();
-      const item = await transacao.orm.public.ItemComanda.where({ id: itemId, cancelado: false }).first();
-      if (!item) throw new ErroRegra("Item já cancelado.");
-      const comanda = await transacao.orm.public.Comanda.where({ id: item.comandaId, status: "ABERTA" }).first();
-      if (!comanda) throw new ErroRegra("Comanda encerrada. Se a venda foi paga, use a devolução com PIN do gerente.");
-      if (await transacao.orm.public.Pagamento.where({ comandaId: comanda.id }).first()) {
-        throw new ErroRegra("Esta comanda possui pagamentos registrados. Confira a venda no caixa antes de cancelar.");
-      }
-      if ((item.autorId !== operador.id || comanda.turnoId !== turno?.id) && gerenteId === null) {
-        return { sucesso: false as const, exigePinGerente: true,
-          erro: "Informe o PIN do gerente para cancelar uma pendência de outro colaborador ou de um turno anterior." };
-      }
-      await transacao.orm.public.ItemComanda.where({ id: item.id }).update({ cancelado: true, canceladoPorId: operador.id });
-      await transacao.orm.public.Comanda.where({ id: comanda.id }).update({ valorTotalCentavos: comanda.valorTotalCentavos - item.subtotalCentavos, versao: comanda.versao + 1 });
-      await registrarEventoComanda(transacao, operador.id, "CANCELAMENTO_ITEM", { comandaId: comanda.id, codigo: comanda.codigoDiario, mesaId: comanda.mesaId,
-        responsavel: comanda.nomeResponsavel, itemId: item.id, produto: item.nomeHistorico, quantidade: item.quantidade, autor: operador.nome, gerenteId, turnoOriginalId: comanda.turnoId, foraTurnoAtual: comanda.turnoId !== turno?.id });
-      return { sucesso: true as const };
+    const operador = await exigirSessao(["GERENTE", "CAIXA", "GARCOM", "BUFE"]);
+    return new CancelarItemComandaUseCase(new RepositorioComandas(), {
+      validar: async (pin) => {
+        const autorizacao = await validarPinGerenteAction(pin);
+        return autorizacao.valido && autorizacao.gerente ? autorizacao.gerente.id : null;
+      },
+    }).executar({
+      itemId,
+      operadorId: operador.id,
+      operadorNome: operador.nome,
+      pinGerente,
     });
   });
 }
