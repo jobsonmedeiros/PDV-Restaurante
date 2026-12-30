@@ -4,6 +4,10 @@
   "target": "postgres",
   "profileHash": "3916f444a8a17ad749191acf9e08dad97d1a327b88c2f1d45d12f240296aa8b2",
   "roots": {
+    "AreaEquipe": {
+      "model": "AreaEquipe",
+      "namespace": "public"
+    },
     "CategoriaProduto": {
       "model": "CategoriaProduto",
       "namespace": "public"
@@ -245,6 +249,76 @@
           }
         },
         "models": {
+          "AreaEquipe": {
+            "fields": {
+              "ativa": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/bool@1",
+                  "kind": "scalar"
+                }
+              },
+              "criadoEm": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 3
+                  }
+                }
+              },
+              "id": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/uuid@1",
+                  "kind": "scalar"
+                }
+              },
+              "nome": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              }
+            },
+            "relations": {
+              "usuarios": {
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": [
+                    "id"
+                  ],
+                  "targetFields": [
+                    "areaId"
+                  ]
+                },
+                "to": {
+                  "model": "Usuario",
+                  "namespace": "public"
+                }
+              }
+            },
+            "storage": {
+              "fields": {
+                "ativa": {
+                  "column": "ativa"
+                },
+                "criadoEm": {
+                  "column": "criadoEm"
+                },
+                "id": {
+                  "column": "id"
+                },
+                "nome": {
+                  "column": "nome"
+                }
+              },
+              "namespaceId": "public",
+              "table": "AreaEquipe"
+            }
+          },
           "CategoriaProduto": {
             "fields": {
               "ativa": {
@@ -2205,6 +2279,13 @@
           },
           "Usuario": {
             "fields": {
+              "areaId": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/uuid@1",
+                  "kind": "scalar"
+                }
+              },
               "ativo": {
                 "nullable": false,
                 "type": {
@@ -2258,6 +2339,22 @@
               }
             },
             "relations": {
+              "area": {
+                "cardinality": "N:1",
+                "nullable": true,
+                "on": {
+                  "localFields": [
+                    "areaId"
+                  ],
+                  "targetFields": [
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "AreaEquipe",
+                  "namespace": "public"
+                }
+              },
               "comandasCriadas": {
                 "cardinality": "1:N",
                 "on": {
@@ -2366,6 +2463,9 @@
             },
             "storage": {
               "fields": {
+                "areaId": {
+                  "column": "areaId"
+                },
                 "ativo": {
                   "column": "ativo"
                 },
@@ -2398,6 +2498,55 @@
       "public": {
         "entries": {
           "table": {
+            "AreaEquipe": {
+              "columns": {
+                "ativa": {
+                  "codecId": "pg/bool@1",
+                  "dataType": "pg/bool",
+                  "default": {
+                    "kind": "literal",
+                    "value": true
+                  },
+                  "nullable": false
+                },
+                "criadoEm": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "dataType": "pg/timestamptz",
+                  "default": {
+                    "expression": "now()",
+                    "kind": "function"
+                  },
+                  "nullable": false,
+                  "typeParams": {
+                    "precision": 3
+                  }
+                },
+                "id": {
+                  "codecId": "pg/uuid@1",
+                  "dataType": "pg/uuid",
+                  "nullable": false
+                },
+                "nome": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": false
+                }
+              },
+              "foreignKeys": [],
+              "indexes": [],
+              "primaryKey": {
+                "columns": [
+                  "id"
+                ]
+              },
+              "uniques": [
+                {
+                  "columns": [
+                    "nome"
+                  ]
+                }
+              ]
+            },
             "CategoriaProduto": {
               "columns": {
                 "ativa": {
@@ -4140,6 +4289,11 @@
                 }
               ],
               "columns": {
+                "areaId": {
+                  "codecId": "pg/uuid@1",
+                  "dataType": "pg/uuid",
+                  "nullable": true
+                },
                 "ativo": {
                   "codecId": "pg/bool@1",
                   "dataType": "pg/bool",
@@ -4192,8 +4346,37 @@
                   "nullable": false
                 }
               },
-              "foreignKeys": [],
-              "indexes": [],
+              "foreignKeys": [
+                {
+                  "index": {
+                    "name": "Usuario_areaId_idx_abf7188c"
+                  },
+                  "source": {
+                    "columns": [
+                      "areaId"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "Usuario"
+                  },
+                  "target": {
+                    "columns": [
+                      "id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "AreaEquipe"
+                  }
+                }
+              ],
+              "indexes": [
+                {
+                  "columns": [
+                    "areaId"
+                  ],
+                  "name": "Usuario_areaId_idx_abf7188c",
+                  "prefix": "Usuario_areaId_idx",
+                  "unique": false
+                }
+              ],
               "primaryKey": {
                 "columns": [
                   "id"
@@ -4289,12 +4472,23 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "6c044b7e0fbc86484360c70bb1218aba5dba32444fed496c4904f60624498f62"
+    "storageHash": "977325cd3dbcef711580dd1d455f4fc8d7eb2267b90e27d171d8d9159de3ea9a"
   },
   "execution": {
-    "executionHash": "723b310bb5af613f456475641fbd16b23a38d8d3c3cce960d1ab84ce789b6013",
+    "executionHash": "ffa9f335a2512410c500648d12e0a40c2212d60680688f4852ea737592025094",
     "mutations": {
       "defaults": [
+        {
+          "onCreate": {
+            "id": "uuidv4",
+            "kind": "generator"
+          },
+          "ref": {
+            "entry": "AreaEquipe",
+            "field": "id",
+            "namespace": "public"
+          }
+        },
         {
           "onCreate": {
             "id": "timestampNow",

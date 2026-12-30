@@ -66,12 +66,22 @@ model ConfiguracaoRestaurante {
   atualizadoEm DateTime     @onCreate(now()) @onUpdate(now())
 }
 
+model AreaEquipe {
+  id       Uuid      @id @onCreate(uuid())
+  nome     String    @unique
+  ativa    Boolean   @default(true)
+  criadoEm DateTime  @default(now())
+  usuarios Usuario[]
+}
+
 model Usuario {
   id        Int           @id @default(autoincrement())
   nome      String
   perfil    PerfilUsuario
   pinHash   String
   ativo     Boolean       @default(true)
+  areaId    Uuid?
+  area      AreaEquipe?   @relation(fields: [areaId], references: [id])
   criadoEm  DateTime      @default(now())
 
   turnosAbertos      TurnoCaixa[]

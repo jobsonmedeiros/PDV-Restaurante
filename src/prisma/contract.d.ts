@@ -18,9 +18,9 @@ import type {
 } from '@prisma/orm-postgres/contract-types';
 
 export type StorageHash =
-  StorageHashBase<'6c044b7e0fbc86484360c70bb1218aba5dba32444fed496c4904f60624498f62'>;
+  StorageHashBase<'977325cd3dbcef711580dd1d455f4fc8d7eb2267b90e27d171d8d9159de3ea9a'>;
 export type ExecutionHash =
-  ExecutionHashBase<'723b310bb5af613f456475641fbd16b23a38d8d3c3cce960d1ab84ce789b6013'>;
+  ExecutionHashBase<'ffa9f335a2512410c500648d12e0a40c2212d60680688f4852ea737592025094'>;
 export type ProfileHash =
   ProfileHashBase<'3916f444a8a17ad749191acf9e08dad97d1a327b88c2f1d45d12f240296aa8b2'>;
 
@@ -422,6 +422,14 @@ export type StorageColumnInputTypes = ColumnTypesFromStorage<
 >;
 
 export namespace Models {
+  export type public_AreaEquipe = {
+    ativa: FieldOutputTypes['public']['AreaEquipe']['ativa'];
+    criadoEm: FieldOutputTypes['public']['AreaEquipe']['criadoEm'];
+    id: FieldOutputTypes['public']['AreaEquipe']['id'];
+    nome: FieldOutputTypes['public']['AreaEquipe']['nome'];
+    usuarios: public_Usuario[];
+    readonly [RelationKeys]?: 'usuarios';
+  };
   export type public_CategoriaProduto = {
     ativa: FieldOutputTypes['public']['CategoriaProduto']['ativa'];
     id: FieldOutputTypes['public']['CategoriaProduto']['id'];
@@ -619,12 +627,14 @@ export namespace Models {
     readonly [RelationKeys]?: 'comandas' | 'movimentacoes' | 'operador' | 'pagamentos';
   };
   export type public_Usuario = {
+    areaId: FieldOutputTypes['public']['Usuario']['areaId'];
     ativo: FieldOutputTypes['public']['Usuario']['ativo'];
     criadoEm: FieldOutputTypes['public']['Usuario']['criadoEm'];
     id: FieldOutputTypes['public']['Usuario']['id'];
     nome: FieldOutputTypes['public']['Usuario']['nome'];
     perfil: FieldOutputTypes['public']['Usuario']['perfil'];
     pinHash: FieldOutputTypes['public']['Usuario']['pinHash'];
+    area: public_AreaEquipe | null;
     comandasCriadas: public_Comanda[];
     itensCancelados: public_ItemComanda[];
     itensEntregues: public_ItemComanda[];
@@ -633,6 +643,7 @@ export namespace Models {
     sessoes: public_SessaoAcesso[];
     turnosAbertos: public_TurnoCaixa[];
     readonly [RelationKeys]?:
+      | 'area'
       | 'comandasCriadas'
       | 'itensCancelados'
       | 'itensEntregues'
@@ -645,6 +656,7 @@ export namespace Models {
 
 export declare const models: {
   public: {
+    AreaEquipe: Models.public_AreaEquipe;
     CategoriaProduto: Models.public_CategoriaProduto;
     Comanda: Models.public_Comanda;
     ConfiguracaoRestaurante: Models.public_ConfiguracaoRestaurante;
@@ -682,6 +694,44 @@ type ContractBase = Omit<
         readonly kind: 'postgres-schema';
         readonly entries: {
           readonly table: {
+            readonly AreaEquipe: {
+              columns: {
+                readonly ativa: {
+                  readonly dataType: 'pg/bool';
+                  readonly codecId: 'pg/bool@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/bool@1', true>;
+                  };
+                  readonly many: false;
+                };
+                readonly criadoEm: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly nullable: false;
+                  readonly default: { readonly kind: 'function'; readonly expression: 'now()' };
+                  readonly typeParams: { readonly precision: 3 };
+                  readonly many: false;
+                };
+                readonly id: {
+                  readonly dataType: 'pg/uuid';
+                  readonly codecId: 'pg/uuid@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly nome: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+              };
+              primaryKey: { readonly columns: readonly ['id'] };
+              uniques: readonly [{ readonly columns: readonly ['nome'] }];
+              indexes: readonly [];
+              foreignKeys: readonly [];
+            };
             readonly CategoriaProduto: {
               columns: {
                 readonly ativa: {
@@ -2090,6 +2140,12 @@ type ContractBase = Omit<
             };
             readonly Usuario: {
               columns: {
+                readonly areaId: {
+                  readonly dataType: 'pg/uuid';
+                  readonly codecId: 'pg/uuid@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
                 readonly ativo: {
                   readonly dataType: 'pg/bool';
                   readonly codecId: 'pg/bool@1';
@@ -2139,8 +2195,28 @@ type ContractBase = Omit<
               };
               primaryKey: { readonly columns: readonly ['id'] };
               uniques: readonly [];
-              indexes: readonly [];
-              foreignKeys: readonly [];
+              indexes: readonly [
+                {
+                  readonly name: 'Usuario_areaId_idx_abf7188c';
+                  readonly prefix: 'Usuario_areaId_idx';
+                  readonly columns: readonly ['areaId'];
+                  readonly unique: false;
+                },
+              ];
+              foreignKeys: readonly [
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'Usuario';
+                    readonly columns: readonly ['areaId'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'AreaEquipe';
+                    readonly columns: readonly ['id'];
+                  };
+                },
+              ];
             };
           };
           readonly valueSet: {
@@ -2195,6 +2271,10 @@ type ContractBase = Omit<
   readonly target: 'postgres';
   readonly targetFamily: 'sql';
   readonly roots: {
+    readonly AreaEquipe: {
+      readonly namespace: 'public' & NamespaceId;
+      readonly model: 'AreaEquipe';
+    };
     readonly CategoriaProduto: {
       readonly namespace: 'public' & NamespaceId;
       readonly model: 'CategoriaProduto';
@@ -2249,6 +2329,53 @@ type ContractBase = Omit<
     readonly namespaces: {
       readonly public: {
         readonly models: {
+          readonly AreaEquipe: {
+            readonly fields: {
+              readonly ativa: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/bool@1' };
+              };
+              readonly criadoEm: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly typeParams: { readonly precision: 3 };
+                };
+              };
+              readonly id: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/uuid@1' };
+              };
+              readonly nome: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+            };
+            readonly relations: {
+              readonly usuarios: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'Usuario';
+                };
+                readonly cardinality: '1:N';
+                readonly on: {
+                  readonly localFields: readonly ['id'];
+                  readonly targetFields: readonly ['areaId'];
+                };
+              };
+            };
+            readonly storage: {
+              readonly table: 'AreaEquipe';
+              readonly namespaceId: 'public';
+              readonly fields: {
+                readonly ativa: { readonly column: 'ativa' };
+                readonly criadoEm: { readonly column: 'criadoEm' };
+                readonly id: { readonly column: 'id' };
+                readonly nome: { readonly column: 'nome' };
+              };
+            };
+          };
           readonly CategoriaProduto: {
             readonly fields: {
               readonly ativa: {
@@ -3452,6 +3579,10 @@ type ContractBase = Omit<
           };
           readonly Usuario: {
             readonly fields: {
+              readonly areaId: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/uuid@1' };
+              };
               readonly ativo: {
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/bool@1' };
@@ -3482,6 +3613,18 @@ type ContractBase = Omit<
               };
             };
             readonly relations: {
+              readonly area: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'AreaEquipe';
+                };
+                readonly cardinality: 'N:1';
+                readonly nullable: true;
+                readonly on: {
+                  readonly localFields: readonly ['areaId'];
+                  readonly targetFields: readonly ['id'];
+                };
+              };
               readonly comandasCriadas: {
                 readonly to: {
                   readonly namespace: 'public' & NamespaceId;
@@ -3564,6 +3707,7 @@ type ContractBase = Omit<
               readonly table: 'Usuario';
               readonly namespaceId: 'public';
               readonly fields: {
+                readonly areaId: { readonly column: 'areaId' };
                 readonly ativo: { readonly column: 'ativo' };
                 readonly criadoEm: { readonly column: 'criadoEm' };
                 readonly id: { readonly column: 'id' };
@@ -3747,6 +3891,14 @@ type ContractBase = Omit<
     readonly executionHash: ExecutionHash;
     readonly mutations: {
       readonly defaults: readonly [
+        {
+          readonly onCreate: { readonly id: 'uuidv4'; readonly kind: 'generator' };
+          readonly ref: {
+            readonly entry: 'AreaEquipe';
+            readonly field: 'id';
+            readonly namespace: 'public';
+          };
+        },
         {
           readonly onCreate: {
             readonly id: 'timestampNow';
