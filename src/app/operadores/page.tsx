@@ -74,8 +74,10 @@ export default function Operadores() {
                 onClick={() => {
                   setId(undefined);
                   setNome("");
+                  setPerfil("CAIXA");
                   setAreaId(null);
                   setNovoPin("");
+                  setPinGerente("");
                   setAtivo(true);
                 }}
               >
