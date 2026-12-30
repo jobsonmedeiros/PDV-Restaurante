@@ -117,6 +117,7 @@ export function usePdvController() {
             nome: p.nome,
             categoriaId: p.categoriaId,
             precoCentavos: p.precoCentavos,
+            imagemUrl: p.imagemUrl,
           }),
       ),
     );
