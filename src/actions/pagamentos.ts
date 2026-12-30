@@ -21,7 +21,7 @@ export async function obterDadosPdvAction() {
     .where(p => p.categoriaId.in(categorias.map(c => c.id))).all();
   return { modoOperacao: config.modoOperacao, totalMesas: config.totalMesas,
     categorias: categorias.map(c => ({ id: c.id, nome: c.nome })),
-    produtos: produtos.map(p => ({ id: p.id, nome: p.nome, categoriaId: p.categoriaId, precoCentavos: p.precoCentavos })),
+    produtos: produtos.map(p => ({ id: p.id, nome: p.nome, categoriaId: p.categoriaId, precoCentavos: p.precoCentavos, imagemUrl: p.imagemUrl })),
     comandasAbertas: await listarComandasAbertasPainelAction() };
 }
 
