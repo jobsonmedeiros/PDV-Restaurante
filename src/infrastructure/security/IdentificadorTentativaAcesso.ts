@@ -12,3 +12,12 @@ export function criarChaveTentativaGerente(solicitanteId: number): string {
   }
   return `autorizacao-gerente:${solicitanteId}`;
 }
+
+export function criarChaveTentativaIp(
+  origem: "login" | "autorizacao-gerente",
+  ipBruto?: string | null
+): string {
+  const primeiroIp = (ipBruto ?? "").split(",")[0]?.trim() ?? "";
+  const ipSeguro = primeiroIp.replace(/[^a-zA-Z0-9.:-]/g, "").slice(0, 64);
+  return `ip:${origem}:${ipSeguro || "local"}`;
+}
