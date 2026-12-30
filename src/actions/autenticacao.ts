@@ -13,37 +13,59 @@ export type { PerfilUsuario, SessaoOperador } from "@/infrastructure/security/se
 
 const JANELA_MS = 60000;
 
-async function obterIpCliente(): Promise<string> {
+async function obterIpConfiavel(): Promise<string> {
+  if (process.env.VERCEL !== "1") return "local";
   try {
     const cabecalhos = await headers();
-    return cabecalhos.get("x-forwarded-for") ?? cabecalhos.get("x-real-ip") ?? "local";
+    return (
+      cabecalhos.get("x-vercel-forwarded-for") ??
+      cabecalhos.get("x-forwarded-for") ??
+      cabecalhos.get("x-real-ip") ??
+      "vercel-desconhecido"
+    );
   } catch {
-    return "local";
+    return "vercel-desconhecido";
   }
 }
 
-async function consumirTentativa(
+async function estaBloqueado(
   transacao: Parameters<Parameters<typeof transacaoOperacional>[0]>[0],
   chave: string,
   limite: number,
   agora: Date
 ): Promise<boolean> {
   const tentativa = await transacao.orm.public.TentativaAcesso.where({ chave }).first();
+  if (!tentativa) return false;
+  const naJanela = agora.getTime() - tentativa.inicioJanela.getTime() < JANELA_MS;
+  return naJanela && tentativa.quantidade >= limite;
+}
+
+async function registrarFalha(
+  transacao: Parameters<Parameters<typeof transacaoOperacional>[0]>[0],
+  chave: string,
+  agora: Date
+): Promise<void> {
+  const tentativa = await transacao.orm.public.TentativaAcesso.where({ chave }).first();
   const naJanela = Boolean(tentativa && agora.getTime() - tentativa.inicioJanela.getTime() < JANELA_MS);
-  if (naJanela && tentativa!.quantidade >= limite) return false;
   const valores = {
     quantidade: naJanela ? tentativa!.quantidade + 1 : 1,
     inicioJanela: naJanela ? tentativa!.inicioJanela : agora,
   };
   if (tentativa) await transacao.orm.public.TentativaAcesso.where({ chave }).update(valores);
   else await transacao.orm.public.TentativaAcesso.create({ chave, ...valores });
-  return true;
+}
+
+async function limparTentativas(
+  transacao: Parameters<Parameters<typeof transacaoOperacional>[0]>[0],
+  chave: string
+): Promise<void> {
+  await transacao.orm.public.TentativaAcesso.where({ chave }).deleteAll();
 }
 
 async function conferirPin(pin: string, somenteGerente: boolean, usuarioId?: number, solicitanteId?: number) {
   if (typeof pin !== "string" || !/^\d{4,8}$/.test(pin)) return null;
   if (usuarioId !== undefined && (!Number.isSafeInteger(usuarioId) || usuarioId < 1)) return null;
-  const ipCliente = await obterIpCliente();
+  const ipConfiavel = await obterIpConfiavel();
   return transacaoOperacional(async (transacao) => {
     let consulta = transacao.orm.public.Usuario.where({ ativo: true });
     if (somenteGerente) consulta = consulta.where({ perfil: "GERENTE" });
@@ -56,19 +78,32 @@ async function conferirPin(pin: string, somenteGerente: boolean, usuarioId?: num
     if (somenteGerente) {
       if (solicitanteId === undefined) throw new Error("A sessão solicitante é necessária para limitar tentativas de gerente.");
       chave = criarChaveTentativaGerente(solicitanteId);
-      chaveIp = criarChaveTentativaIp("autorizacao-gerente", ipCliente);
+      chaveIp = criarChaveTentativaIp("autorizacao-gerente", ipConfiavel);
     } else {
       chave = criarChaveTentativaLogin(usuarioId);
-      chaveIp = criarChaveTentativaIp("login", ipCliente);
+      chaveIp = criarChaveTentativaIp("login", ipConfiavel);
     }
 
     const agora = new Date();
-    const permitidoOperador = await consumirTentativa(transacao, chave, somenteGerente ? 10 : 30, agora);
-    if (!permitidoOperador) return null;
-    const permitidoIp = await consumirTentativa(transacao, chaveIp, somenteGerente ? 15 : 40, agora);
-    if (!permitidoIp) return null;
+    const limiteOperador = somenteGerente ? 10 : 30;
+    const limiteIp = somenteGerente ? 15 : 40;
 
-    for (const usuario of usuarios) if (await bcrypt.compare(pin, usuario.pinHash)) return usuario;
+    if (
+      (await estaBloqueado(transacao, chave, limiteOperador, agora)) ||
+      (await estaBloqueado(transacao, chaveIp, limiteIp, agora))
+    ) {
+      return null;
+    }
+
+    for (const usuario of usuarios) {
+      if (await bcrypt.compare(pin, usuario.pinHash)) {
+        await limparTentativas(transacao, chave);
+        return usuario;
+      }
+    }
+
+    await registrarFalha(transacao, chave, agora);
+    await registrarFalha(transacao, chaveIp, agora);
     return null;
   });
 }
