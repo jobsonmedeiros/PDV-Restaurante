@@ -9,6 +9,9 @@ import {
   CupSoda,
   CakeSlice,
   Beef,
+  Beer,
+  Snowflake,
+  ShoppingBag,
   Package,
   X,
 } from "lucide-react";
@@ -27,7 +30,10 @@ interface CatalogoPdvProps {
 }
 
 function iconeCategoria(nome: string) {
-  if (/carne/i.test(nome)) return Beef;
+  if (/cervej|chop/i.test(nome)) return Beer;
+  if (/picol|sorvet|gelad/i.test(nome)) return Snowflake;
+  if (/embalag|marmit|quentin/i.test(nome)) return ShoppingBag;
+  if (/carne|prote/i.test(nome)) return Beef;
   if (/bebida|suco|refrig/i.test(nome)) return CupSoda;
   if (/sobremesa|doce/i.test(nome)) return CakeSlice;
   if (/refei|almo/i.test(nome)) return UtensilsCrossed;
@@ -47,6 +53,7 @@ export function CatalogoPdv({
 }: CatalogoPdvProps) {
   const [categoriaAbertaId, setCategoriaAbertaId] = useState<number | null>(null);
   const [busca, setBusca] = useState("");
+  const [imagensComErro, setImagensComErro] = useState<Record<number, boolean>>({});
   const containerRef = useRef<HTMLElement>(null);
 
   const buscaAtiva = busca.trim().length > 0;
@@ -54,10 +61,12 @@ export function CatalogoPdv({
 
   const produtosVisiveis = useMemo(() => {
     const consulta = normalizar(busca.trim());
-    return produtos.filter((produto) => {
+    return produtos
+      .filter((produto) => {
       if (consulta) return normalizar(produto.nome).includes(consulta);
       return categoriaAbertaId !== null && produto.categoriaId === categoriaAbertaId;
-    });
+      })
+      .sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR", { sensitivity: "base", numeric: true }));
   }, [produtos, categoriaAbertaId, busca]);
 
   const categoriaAbertaNome = useMemo(() => {
@@ -172,31 +181,55 @@ export function CatalogoPdv({
             </div>
 
             {produtosVisiveis.length > 0 ? (
-              <div className="grid max-h-72 grid-cols-2 gap-2 overflow-y-auto sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
-                {produtosVisiveis.map((produto) => (
-                  <button
-                    type="button"
-                    key={produto.id}
-                    aria-label={`Adicionar ${produto.nome} à comanda`}
-                    title={produto.nome}
-                    disabled={bloquearCatalogo}
-                    onClick={() => aoSelecionarItem(produto)}
-                    className="group flex items-center justify-between gap-2 rounded-xl border border-[#e6decb] bg-white px-3 py-2.5 text-left transition hover:border-[#7f5f24] hover:bg-[#faf4e8] disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer"
-                  >
-                    <div className="min-w-0">
-                      <p className="truncate text-xs font-bold text-[#2b2419]">{produto.nome}</p>
-                      <p className="text-xs font-extrabold text-[#7f5f24]">
-                        {CalculadoraFinanceira.formatarMoedaBRL(produto.precoCentavos)}
-                      </p>
-                    </div>
-                    <span
-                      aria-hidden="true"
-                      className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-[#f4ede0] text-[#7f5f24] transition group-hover:bg-[#7f5f24] group-hover:text-white"
+              <div className="grid max-h-80 grid-cols-2 gap-2 overflow-y-auto sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
+                {produtosVisiveis.map((produto) => {
+                  const temImagemValida = Boolean(produto.imagemUrl && !imagensComErro[produto.id]);
+                  const categoriaNome =
+                    categorias.find((c) => c.id === produto.categoriaId)?.nome ?? "";
+                  const IconeProduto = iconeCategoria(categoriaNome);
+                  return (
+                    <button
+                      type="button"
+                      key={produto.id}
+                      aria-label={`Adicionar ${produto.nome} à comanda`}
+                      title={produto.nome}
+                      disabled={bloquearCatalogo}
+                      onClick={() => aoSelecionarItem(produto)}
+                      className="group flex items-center gap-2.5 rounded-xl border border-[#e6decb] bg-white p-2 text-left transition hover:border-[#7f5f24] hover:bg-[#faf4e8] disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer"
                     >
-                      <Plus size={15} />
-                    </span>
-                  </button>
-                ))}
+                      {temImagemValida ? (
+                        <img
+                          src={produto.imagemUrl!}
+                          alt={produto.nome}
+                          loading="lazy"
+                          onError={() =>
+                            setImagensComErro((atual) => ({ ...atual, [produto.id]: true }))
+                          }
+                          className="h-12 w-12 shrink-0 rounded-lg border border-[#ede5d4] bg-[#f8f4ec] object-cover"
+                        />
+                      ) : (
+                        <span
+                          aria-hidden="true"
+                          className="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-[#f4ede0] text-[#7f5f24]"
+                        >
+                          <IconeProduto size={18} strokeWidth={1.8} />
+                        </span>
+                      )}
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-xs font-bold text-[#2b2419]">{produto.nome}</p>
+                        <p className="text-xs font-extrabold text-[#7f5f24]">
+                          {CalculadoraFinanceira.formatarMoedaBRL(produto.precoCentavos)}
+                        </p>
+                      </div>
+                      <span
+                        aria-hidden="true"
+                        className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-[#f4ede0] text-[#7f5f24] transition group-hover:bg-[#7f5f24] group-hover:text-white"
+                      >
+                        <Plus size={15} />
+                      </span>
+                    </button>
+                  );
+                })}
               </div>
             ) : (
               <p className="py-4 text-center text-xs font-medium text-[#8a7f6d]">

@@ -32,7 +32,8 @@ const tituloCardStyle: React.CSSProperties = {
 
 const listaStyle: React.CSSProperties = {
   margin: 0,
-  paddingLeft: "1.15rem",
+  paddingLeft: 0,
+  listStyle: "none",
   display: "grid",
   gap: "0.35rem",
   color: "#3d3629",
@@ -76,7 +77,7 @@ export default function AjudaPage() {
           fontSize: "0.95rem",
         }}
       >
-        <strong style={{ display: "inline-flex", alignItems: "center", gap: "0.4rem" }}>
+        <strong style={{ display: "inline-flex", alignItems: "center", gap: "0.35rem", verticalAlign: "-3px" }}>
           <ShieldCheck size={18} /> Regra de ouro:
         </strong>{" "}
         registre <strong>vendas apenas no computador do Bessa</strong>. Na versão online (nuvem),
