@@ -326,6 +326,8 @@ model EntregaPropria {
   canceladaEm         DateTime?
   sincronizado        Boolean               @default(false)
   sincronizadoEm      DateTime?
+  dinheiroRecebido    Boolean               @default(false)
+  dinheiroRecebidoEm  DateTime?
   @@index([criadoEm])
   @@index([status])
 }

@@ -29,6 +29,8 @@ export interface AcertoMotoboy {
   totalTaxasCentavos: number;
   totalPedidosCentavos: number;
   totalDinheiroCentavos: number;
+  dinheiroPendenteCentavos: number;
+  dinheiroRecebidoCentavos: number;
 }
 
 export async function carregarPainelEntregasAction() {
@@ -70,12 +72,19 @@ export async function carregarPainelEntregasAction() {
       totalTaxasCentavos: 0,
       totalPedidosCentavos: 0,
       totalDinheiroCentavos: 0,
+      dinheiroPendenteCentavos: 0,
+      dinheiroRecebidoCentavos: 0,
     };
     atual.quantidadeEntregas += 1;
     atual.totalTaxasCentavos += e.taxaEntregaCentavos;
     atual.totalPedidosCentavos += e.valorTotalCentavos;
     if (e.formaPagamento === "DINHEIRO") {
       atual.totalDinheiroCentavos += e.valorTotalCentavos;
+      if (e.dinheiroRecebido) {
+        atual.dinheiroRecebidoCentavos += e.valorTotalCentavos;
+      } else {
+        atual.dinheiroPendenteCentavos += e.valorTotalCentavos;
+      }
     }
     mapaEntregadores.set(nome, atual);
   }
@@ -101,6 +110,8 @@ export async function carregarPainelEntregasAction() {
       nomeEntregador: e.nomeEntregador,
       observacao: e.observacao,
       status: e.status as StatusEntrega,
+      dinheiroRecebido: Boolean(e.dinheiroRecebido),
+      dinheiroRecebidoEm: e.dinheiroRecebidoEm ? e.dinheiroRecebidoEm.toISOString() : null,
       criadoEm: e.criadoEm.toISOString(),
     })),
     acertos: Array.from(mapaEntregadores.values()).sort((a, b) =>
@@ -260,6 +271,40 @@ export async function atualizarStatusEntregaAction(dados: {
         status: dados.status,
         nomeEntregador,
       });
+      return { sucesso: true as const };
+    });
+  });
+}
+
+export async function confirmarDinheiroRecebidoAction(dados: {
+  id: string;
+  recebido: boolean;
+}) {
+  return executarAcao(async () => {
+    const operador = await exigirSessao(["GERENTE", "CAIXA"]);
+    if (!PADRAO_UUID.test(dados.id)) throw new ErroRegra("Entrega inv?lida.");
+
+    return transacaoOperacional(async (transacao) => {
+      const entrega = await transacao.orm.public.EntregaPropria.where({ id: dados.id }).first();
+      if (!entrega) throw new ErroRegra("Entrega n?o encontrada.");
+      if (entrega.formaPagamento !== "DINHEIRO") {
+        throw new ErroRegra("Apenas entregas em Dinheiro exigem confirma??o de recebimento.");
+      }
+      if (entrega.status === "CANCELADA") {
+        throw new ErroRegra("Entrega cancelada n?o pode receber pagamento.");
+      }
+
+      await transacao.orm.public.EntregaPropria.where({ id: dados.id }).update({
+        dinheiroRecebido: dados.recebido,
+        dinheiroRecebidoEm: dados.recebido ? new Date() : null,
+      });
+
+      await registrarEventoComanda(transacao, operador.id, "GESTAO_ENTREGA_DINHEIRO", {
+        id: dados.id,
+        recebido: dados.recebido,
+        valorTotalCentavos: entrega.valorTotalCentavos,
+      });
+
       return { sucesso: true as const };
     });
   });

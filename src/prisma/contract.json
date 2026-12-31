@@ -1026,6 +1026,23 @@
                   "kind": "scalar"
                 }
               },
+              "dinheiroRecebido": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/bool@1",
+                  "kind": "scalar"
+                }
+              },
+              "dinheiroRecebidoEm": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 3
+                  }
+                }
+              },
               "endereco": {
                 "nullable": false,
                 "type": {
@@ -1166,6 +1183,12 @@
                 },
                 "descricaoPedido": {
                   "column": "descricaoPedido"
+                },
+                "dinheiroRecebido": {
+                  "column": "dinheiroRecebido"
+                },
+                "dinheiroRecebidoEm": {
+                  "column": "dinheiroRecebidoEm"
                 },
                 "endereco": {
                   "column": "endereco"
@@ -3495,6 +3518,23 @@
                   "dataType": "pg/text",
                   "nullable": false
                 },
+                "dinheiroRecebido": {
+                  "codecId": "pg/bool@1",
+                  "dataType": "pg/bool",
+                  "default": {
+                    "kind": "literal",
+                    "value": false
+                  },
+                  "nullable": false
+                },
+                "dinheiroRecebidoEm": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "dataType": "pg/timestamptz",
+                  "nullable": true,
+                  "typeParams": {
+                    "precision": 3
+                  }
+                },
                 "endereco": {
                   "codecId": "pg/text@1",
                   "dataType": "pg/text",
@@ -5071,7 +5111,7 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "735942368c42f7040e7fad021b70e6c35a35a0e34a5def6cb894c0085b18987f"
+    "storageHash": "e2a145d3889020ad8da94999f6cd567736e57e8b2748d6be66d899b0d4239039"
   },
   "execution": {
     "executionHash": "43d13de0f9a0a0a6f7c47c408c8c7e8511f34d869cf085b399d92c18b26199a6",

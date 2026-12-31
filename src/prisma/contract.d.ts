@@ -18,7 +18,7 @@ import type {
 } from '@prisma/orm-postgres/contract-types';
 
 export type StorageHash =
-  StorageHashBase<'735942368c42f7040e7fad021b70e6c35a35a0e34a5def6cb894c0085b18987f'>;
+  StorageHashBase<'e2a145d3889020ad8da94999f6cd567736e57e8b2748d6be66d899b0d4239039'>;
 export type ExecutionHash =
   ExecutionHashBase<'43d13de0f9a0a0a6f7c47c408c8c7e8511f34d869cf085b399d92c18b26199a6'>;
 export type ProfileHash =
@@ -517,6 +517,8 @@ export namespace Models {
     clienteTelefone: FieldOutputTypes['public']['EntregaPropria']['clienteTelefone'];
     criadoEm: FieldOutputTypes['public']['EntregaPropria']['criadoEm'];
     descricaoPedido: FieldOutputTypes['public']['EntregaPropria']['descricaoPedido'];
+    dinheiroRecebido: FieldOutputTypes['public']['EntregaPropria']['dinheiroRecebido'];
+    dinheiroRecebidoEm: FieldOutputTypes['public']['EntregaPropria']['dinheiroRecebidoEm'];
     endereco: FieldOutputTypes['public']['EntregaPropria']['endereco'];
     entregueEm: FieldOutputTypes['public']['EntregaPropria']['entregueEm'];
     formaPagamento: FieldOutputTypes['public']['EntregaPropria']['formaPagamento'];
@@ -1270,6 +1272,23 @@ type ContractBase = Omit<
                   readonly dataType: 'pg/text';
                   readonly codecId: 'pg/text@1';
                   readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly dinheiroRecebido: {
+                  readonly dataType: 'pg/bool';
+                  readonly codecId: 'pg/bool@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/bool@1', false>;
+                  };
+                  readonly many: false;
+                };
+                readonly dinheiroRecebidoEm: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly nullable: true;
+                  readonly typeParams: { readonly precision: 3 };
                   readonly many: false;
                 };
                 readonly endereco: {
@@ -3036,6 +3055,18 @@ type ContractBase = Omit<
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
               };
+              readonly dinheiroRecebido: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/bool@1' };
+              };
+              readonly dinheiroRecebidoEm: {
+                readonly nullable: true;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly typeParams: { readonly precision: 3 };
+                };
+              };
               readonly endereco: {
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
@@ -3116,6 +3147,8 @@ type ContractBase = Omit<
                 readonly clienteTelefone: { readonly column: 'clienteTelefone' };
                 readonly criadoEm: { readonly column: 'criadoEm' };
                 readonly descricaoPedido: { readonly column: 'descricaoPedido' };
+                readonly dinheiroRecebido: { readonly column: 'dinheiroRecebido' };
+                readonly dinheiroRecebidoEm: { readonly column: 'dinheiroRecebidoEm' };
                 readonly endereco: { readonly column: 'endereco' };
                 readonly entregueEm: { readonly column: 'entregueEm' };
                 readonly formaPagamento: { readonly column: 'formaPagamento' };

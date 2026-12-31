@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Motorbike, Printer, Plus, Trash2, CheckCircle2, Clock, XCircle } from "lucide-react";
 import {
   atualizarStatusEntregaAction,
+  confirmarDinheiroRecebidoAction,
   carregarPainelEntregasAction,
   criarEntregaAction,
   removerTaxaBairroAction,
@@ -29,6 +30,7 @@ function corStatus(status: StatusEntrega) {
 }
 
 function formatarCentavosInput(centavos: number) {
+
   return (centavos / 100).toFixed(2).replace(".", ",");
 }
 
@@ -113,6 +115,20 @@ export default function EntregasPage() {
       await carregar();
     } catch {
       setAviso("Não foi possível atualizar o status.");
+    } finally {
+      setSalvando(false);
+    }
+  }
+
+  async function alternarDinheiroRecebido(id: string, recebido: boolean) {
+    setSalvando(true);
+    setAviso('');
+    try {
+      const resultado = await confirmarDinheiroRecebidoAction({ id, recebido });
+      if (!resultado.sucesso) setAviso(resultado.erro);
+      await carregar();
+    } catch {
+      setAviso("N?o foi poss?vel atualizar o recebimento em dinheiro.");
     } finally {
       setSalvando(false);
     }
@@ -361,6 +377,17 @@ export default function EntregasPage() {
                       <span className={`rounded-full border px-2 py-0.5 text-[11px] font-bold ${corStatus(e.status)}`}>
                         {rotuloStatus(e.status)}
                       </span>
+                      {e.formaPagamento === "DINHEIRO" && e.status !== "CANCELADA" && (
+                        e.dinheiroRecebido ? (
+                          <span className="rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[11px] font-bold text-emerald-700">
+                            Dinheiro recebido
+                          </span>
+                        ) : (
+                          <span className="rounded-full border border-amber-300 bg-amber-50 px-2 py-0.5 text-[11px] font-bold text-amber-800">
+                            A receber do motoboy
+                          </span>
+                        )
+                      )}
                       <span className="text-xs font-semibold text-[#7c5c1e]">
                         {e.bairro} · Taxa {CalculadoraFinanceira.formatarMoedaBRL(e.taxaEntregaCentavos)}
                       </span>
@@ -373,6 +400,25 @@ export default function EntregasPage() {
                     </p>
                   </div>
                   <div className="flex flex-wrap gap-1.5">
+                    {e.formaPagamento === "DINHEIRO" && e.status !== "CANCELADA" && (
+                      e.dinheiroRecebido ? (
+                        <button
+                          type="button"
+                          onClick={() => alternarDinheiroRecebido(e.id, false)}
+                          className="inline-flex items-center gap-1 rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1.5 text-xs font-bold text-emerald-700 cursor-pointer"
+                        >
+                          <CheckCircle2 size={13} /> Recebido (desfazer)
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => alternarDinheiroRecebido(e.id, true)}
+                          className="inline-flex items-center gap-1 rounded-lg bg-amber-600 px-2.5 py-1.5 text-xs font-bold text-white cursor-pointer hover:bg-amber-700"
+                        >
+                          <CheckCircle2 size={13} /> Recebi dinheiro
+                        </button>
+                      )
+                    )}
                     {e.status === "PREPARANDO" && (
                       <button type="button" onClick={() => mudarStatus(e.id, "SAIU_ENTREGA")} className="inline-flex items-center gap-1 rounded-lg bg-blue-600 px-2.5 py-1.5 text-xs font-bold text-white cursor-pointer">
                         <Clock size={13} /> Saiu
@@ -417,7 +463,8 @@ export default function EntregasPage() {
                 <tr className="border-b border-[#e5dcc8] text-xs uppercase text-[#6a604e]">
                   <th className="py-2">Entregador</th>
                   <th className="py-2">Entregas</th>
-                  <th className="py-2">Valor recebido (Dinheiro)</th>
+                  <th className="py-2">Dinheiro pendente</th>
+                  <th className="py-2">Dinheiro recebido</th>
                   <th className="py-2">Total pedidos</th>
                   <th className="py-2 text-right">Taxas a pagar</th>
                 </tr>
@@ -427,7 +474,8 @@ export default function EntregasPage() {
                   <tr key={a.nomeEntregador} className="border-b border-[#f1eadd]">
                     <td className="py-2 font-bold text-[#1f1c17]">{a.nomeEntregador}</td>
                     <td className="py-2">{a.quantidadeEntregas}</td>
-                    <td className="py-2">{CalculadoraFinanceira.formatarMoedaBRL(a.totalDinheiroCentavos)}</td>
+                    <td className="py-2 font-semibold text-amber-800">{CalculadoraFinanceira.formatarMoedaBRL(a.dinheiroPendenteCentavos)}</td>
+                    <td className="py-2 font-semibold text-emerald-700">{CalculadoraFinanceira.formatarMoedaBRL(a.dinheiroRecebidoCentavos)}</td>
                     <td className="py-2">{CalculadoraFinanceira.formatarMoedaBRL(a.totalPedidosCentavos)}</td>
                     <td className="py-2 text-right font-extrabold text-[#7c5c1e]">
                       {CalculadoraFinanceira.formatarMoedaBRL(a.totalTaxasCentavos)}
