@@ -1,7 +1,7 @@
 {
   "name": "restaurante",
   "productName": "PDV Restaurante do Chef",
-  "version": "0.1.1",
+  "version": "0.1.4",
   "private": true,
   "description": "Sistema de ponto de venda do Restaurante do Chef",
   "main": "main.js",
