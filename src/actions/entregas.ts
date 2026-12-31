@@ -1,0 +1,266 @@
+"use server";
+import { db } from "@/prisma/db";
+import { exigirSessao } from "@/infrastructure/security/sessao";
+import { executarAcao } from "@/infrastructure/security/executarAcao";
+import { transacaoOperacional } from "@/infrastructure/database/transacao";
+import { registrarEventoComanda } from "@/infrastructure/database/comandas";
+import { CalculadoraFinanceira } from "@/domain/services/CalculadoraFinanceira";
+import { validarTexto } from "@/domain/services/Validacao";
+import { ErroRegra } from "@/domain/services/ErroRegra";
+
+export type StatusEntrega = "PREPARANDO" | "SAIU_ENTREGA" | "ENTREGUE" | "CANCELADA";
+export type FormaPagamentoEntrega = "PIX" | "DINHEIRO" | "CARTAO";
+
+const PADRAO_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function inicioDoDiaSaoPaulo(): Date {
+  const agoraSp = new Date().toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
+  return new Date(`${agoraSp}T00:00:00-03:00`);
+}
+
+function fimDoDiaSaoPaulo(): Date {
+  const agoraSp = new Date().toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
+  return new Date(`${agoraSp}T23:59:59.999-03:00`);
+}
+
+export interface AcertoMotoboy {
+  nomeEntregador: string;
+  quantidadeEntregas: number;
+  totalTaxasCentavos: number;
+  totalPedidosCentavos: number;
+  totalDinheiroCentavos: number;
+}
+
+export async function carregarPainelEntregasAction() {
+  await exigirSessao(["GERENTE", "CAIXA"]);
+  const inicio = inicioDoDiaSaoPaulo();
+  const fim = fimDoDiaSaoPaulo();
+
+  const [taxasRaw, entregasRaw] = await Promise.all([
+    db.orm.public.TaxaEntregaPorBairro.where({ ativa: true }).orderBy((t) => t.bairro.asc()).all(),
+    db.orm.public.EntregaPropria.orderBy((e) => e.criadoEm.desc()).all(),
+  ]);
+
+  const entregasDoDia = entregasRaw.filter(
+    (e) => e.criadoEm.getTime() >= inicio.getTime() && e.criadoEm.getTime() <= fim.getTime()
+  );
+
+  const mapaEntregadores = new Map<string, AcertoMotoboy>();
+  const nomesEntregadoresSet = new Set<string>();
+
+  let totalPedidosCentavos = 0;
+  let totalTaxasCentavos = 0;
+  let totalEntregues = 0;
+
+  for (const e of entregasRaw) {
+    if (e.nomeEntregador?.trim()) nomesEntregadoresSet.add(e.nomeEntregador.trim());
+  }
+
+  for (const e of entregasDoDia) {
+    if (e.status === "CANCELADA") continue;
+    totalPedidosCentavos += e.valorItensCentavos;
+    totalTaxasCentavos += e.taxaEntregaCentavos;
+    if (e.status !== "ENTREGUE") continue;
+    totalEntregues += 1;
+
+    const nome = e.nomeEntregador?.trim() || "Não informado";
+    const atual = mapaEntregadores.get(nome) ?? {
+      nomeEntregador: nome,
+      quantidadeEntregas: 0,
+      totalTaxasCentavos: 0,
+      totalPedidosCentavos: 0,
+      totalDinheiroCentavos: 0,
+    };
+    atual.quantidadeEntregas += 1;
+    atual.totalTaxasCentavos += e.taxaEntregaCentavos;
+    atual.totalPedidosCentavos += e.valorTotalCentavos;
+    if (e.formaPagamento === "DINHEIRO") {
+      atual.totalDinheiroCentavos += e.valorTotalCentavos;
+    }
+    mapaEntregadores.set(nome, atual);
+  }
+
+  return {
+    dataReferencia: new Date().toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" }),
+    taxas: taxasRaw.map((t) => ({ id: t.id, bairro: t.bairro, valorCentavos: t.valorCentavos })),
+    entregadoresSugeridos: Array.from(nomesEntregadoresSet).sort((a, b) =>
+      a.localeCompare(b, "pt-BR", { sensitivity: "base" })
+    ),
+    entregas: entregasDoDia.map((e) => ({
+      id: e.id,
+      clienteNome: e.clienteNome,
+      clienteTelefone: e.clienteTelefone,
+      endereco: e.endereco,
+      bairro: e.bairro,
+      descricaoPedido: e.descricaoPedido,
+      valorItensCentavos: e.valorItensCentavos,
+      taxaEntregaCentavos: e.taxaEntregaCentavos,
+      valorTotalCentavos: e.valorTotalCentavos,
+      formaPagamento: e.formaPagamento as FormaPagamentoEntrega,
+      trocoParaCentavos: e.trocoParaCentavos,
+      nomeEntregador: e.nomeEntregador,
+      observacao: e.observacao,
+      status: e.status as StatusEntrega,
+      criadoEm: e.criadoEm.toISOString(),
+    })),
+    acertos: Array.from(mapaEntregadores.values()).sort((a, b) =>
+      a.nomeEntregador.localeCompare(b.nomeEntregador, "pt-BR", { sensitivity: "base" })
+    ),
+    resumo: {
+      totalEntregasAtivas: entregasDoDia.filter((e) => e.status !== "CANCELADA").length,
+      totalEntregues,
+      totalPedidosCentavos,
+      totalTaxasCentavos,
+    },
+  };
+}
+
+export async function salvarTaxaBairroAction(dados: { bairro: string; valorTexto: string }) {
+  return executarAcao(async () => {
+    const operador = await exigirSessao(["GERENTE", "CAIXA"]);
+    const bairro = validarTexto(dados.bairro, "bairro", 80);
+    const valorCentavos = CalculadoraFinanceira.converterTextoParaCentavos(dados.valorTexto);
+    if (!Number.isSafeInteger(valorCentavos) || valorCentavos < 0) {
+      throw new ErroRegra("Informe um valor de taxa válido.");
+    }
+    return transacaoOperacional(async (transacao) => {
+      const todas = await transacao.orm.public.TaxaEntregaPorBairro.all();
+      const existente = todas.find((t) => t.bairro.trim().toLowerCase() === bairro.toLowerCase());
+      if (existente) {
+        await transacao.orm.public.TaxaEntregaPorBairro.where({ id: existente.id }).updateAll({
+          bairro,
+          valorCentavos,
+          ativa: true,
+        });
+      } else {
+        await transacao.orm.public.TaxaEntregaPorBairro.create({ bairro, valorCentavos, ativa: true });
+      }
+      await registrarEventoComanda(transacao, operador.id, "GESTAO_TAXA_ENTREGA", { bairro, valorCentavos });
+      return { sucesso: true as const };
+    });
+  });
+}
+
+export async function removerTaxaBairroAction(id: string) {
+  return executarAcao(async () => {
+    const operador = await exigirSessao(["GERENTE", "CAIXA"]);
+    if (!PADRAO_UUID.test(id)) throw new ErroRegra("Taxa inválida.");
+    return transacaoOperacional(async (transacao) => {
+      await transacao.orm.public.TaxaEntregaPorBairro.where({ id }).deleteAll();
+      await registrarEventoComanda(transacao, operador.id, "GESTAO_TAXA_ENTREGA", { operacao: "EXCLUIR", id });
+      return { sucesso: true as const };
+    });
+  });
+}
+
+export async function criarEntregaAction(dados: {
+  clienteNome: string;
+  clienteTelefone?: string;
+  endereco: string;
+  bairro: string;
+  descricaoPedido: string;
+  valorItensTexto: string;
+  taxaEntregaTexto: string;
+  formaPagamento: FormaPagamentoEntrega;
+  trocoParaTexto?: string;
+  nomeEntregador?: string;
+  observacao?: string;
+}) {
+  return executarAcao(async () => {
+    const operador = await exigirSessao(["GERENTE", "CAIXA"]);
+    const clienteNome = validarTexto(dados.clienteNome, "nome do cliente", 100);
+    const endereco = validarTexto(dados.endereco, "endereço", 180);
+    const bairro = validarTexto(dados.bairro, "bairro", 80);
+    const descricaoPedido = validarTexto(dados.descricaoPedido, "itens do pedido", 300);
+
+    if (!["PIX", "DINHEIRO", "CARTAO"].includes(dados.formaPagamento)) {
+      throw new ErroRegra("Forma de pagamento inválida.");
+    }
+
+    const valorItensCentavos = CalculadoraFinanceira.converterTextoParaCentavos(dados.valorItensTexto);
+    if (!Number.isSafeInteger(valorItensCentavos) || valorItensCentavos <= 0) {
+      throw new ErroRegra("Informe o valor dos itens do pedido.");
+    }
+
+    const taxaEntregaCentavos = CalculadoraFinanceira.converterTextoParaCentavos(dados.taxaEntregaTexto || "0");
+    if (!Number.isSafeInteger(taxaEntregaCentavos) || taxaEntregaCentavos < 0) {
+      throw new ErroRegra("Informe uma taxa de entrega válida.");
+    }
+
+    const valorTotalCentavos = valorItensCentavos + taxaEntregaCentavos;
+    let trocoParaCentavos: number | null = null;
+    if (dados.formaPagamento === "DINHEIRO" && dados.trocoParaTexto?.trim()) {
+      const troco = CalculadoraFinanceira.converterTextoParaCentavos(dados.trocoParaTexto);
+      if (troco < valorTotalCentavos) {
+        throw new ErroRegra("O valor para troco deve ser maior ou igual ao total do pedido.");
+      }
+      trocoParaCentavos = troco;
+    }
+
+    const nomeEntregador = dados.nomeEntregador?.trim().slice(0, 80) || null;
+    const clienteTelefone = dados.clienteTelefone?.trim().slice(0, 30) || null;
+    const observacao = dados.observacao?.trim().slice(0, 200) || null;
+
+    return transacaoOperacional(async (transacao) => {
+      const entrega = await transacao.orm.public.EntregaPropria.create({
+        clienteNome,
+        clienteTelefone,
+        endereco,
+        bairro,
+        descricaoPedido,
+        valorItensCentavos,
+        taxaEntregaCentavos,
+        valorTotalCentavos,
+        formaPagamento: dados.formaPagamento,
+        trocoParaCentavos,
+        nomeEntregador,
+        observacao,
+        status: "PREPARANDO",
+      });
+      await registrarEventoComanda(transacao, operador.id, "NOVA_ENTREGA", {
+        entregaId: entrega.id,
+        bairro,
+        valorTotalCentavos,
+        taxaEntregaCentavos,
+        nomeEntregador,
+      });
+      return { sucesso: true as const };
+    });
+  });
+}
+
+export async function atualizarStatusEntregaAction(dados: {
+  id: string;
+  status: StatusEntrega;
+  nomeEntregador?: string;
+}) {
+  return executarAcao(async () => {
+    const operador = await exigirSessao(["GERENTE", "CAIXA"]);
+    if (!PADRAO_UUID.test(dados.id)) throw new ErroRegra("Entrega inválida.");
+    if (!["PREPARANDO", "SAIU_ENTREGA", "ENTREGUE", "CANCELADA"].includes(dados.status)) {
+      throw new ErroRegra("Status inválido.");
+    }
+    const agora = new Date();
+    return transacaoOperacional(async (transacao) => {
+      const atual = await transacao.orm.public.EntregaPropria.where({ id: dados.id }).first();
+      if (!atual) throw new ErroRegra("Entrega não encontrada.");
+      const nomeEntregador = dados.nomeEntregador !== undefined
+        ? dados.nomeEntregador.trim().slice(0, 80) || null
+        : atual.nomeEntregador;
+
+      await transacao.orm.public.EntregaPropria.where({ id: dados.id }).updateAll({
+        status: dados.status,
+        nomeEntregador,
+        ...(dados.status === "SAIU_ENTREGA" ? { saiuEm: agora } : {}),
+        ...(dados.status === "ENTREGUE" ? { entregueEm: agora } : {}),
+        ...(dados.status === "CANCELADA" ? { canceladaEm: agora } : {}),
+      });
+      await registrarEventoComanda(transacao, operador.id, "STATUS_ENTREGA", {
+        entregaId: dados.id,
+        status: dados.status,
+        nomeEntregador,
+      });
+      return { sucesso: true as const };
+    });
+  });
+}

@@ -1,0 +1,444 @@
+"use client";
+import { useCallback, useEffect, useState } from "react";
+import { Motorbike, Printer, Plus, Trash2, CheckCircle2, Clock, XCircle } from "lucide-react";
+import {
+  atualizarStatusEntregaAction,
+  carregarPainelEntregasAction,
+  criarEntregaAction,
+  removerTaxaBairroAction,
+  salvarTaxaBairroAction,
+  type FormaPagamentoEntrega,
+  type StatusEntrega,
+} from "@/actions/entregas";
+import { CalculadoraFinanceira } from "@/domain/services/CalculadoraFinanceira";
+
+type PainelEntregas = Awaited<ReturnType<typeof carregarPainelEntregasAction>>;
+
+function rotuloStatus(status: StatusEntrega) {
+  if (status === "PREPARANDO") return "Preparando";
+  if (status === "SAIU_ENTREGA") return "Saiu p/ entrega";
+  if (status === "ENTREGUE") return "Entregue";
+  return "Cancelada";
+}
+
+function corStatus(status: StatusEntrega) {
+  if (status === "PREPARANDO") return "bg-amber-50 text-amber-800 border-amber-200";
+  if (status === "SAIU_ENTREGA") return "bg-blue-50 text-blue-800 border-blue-200";
+  if (status === "ENTREGUE") return "bg-emerald-50 text-emerald-800 border-emerald-200";
+  return "bg-red-50 text-red-700 border-red-200";
+}
+
+function formatarCentavosInput(centavos: number) {
+  return (centavos / 100).toFixed(2).replace(".", ",");
+}
+
+export default function EntregasPage() {
+  const [painel, setPainel] = useState<PainelEntregas | null>(null);
+  const [aviso, setAviso] = useState("");
+  const [salvando, setSalvando] = useState(false);
+
+  // Form nova entrega
+  const [clienteNome, setClienteNome] = useState("");
+  const [clienteTelefone, setClienteTelefone] = useState("");
+  const [endereco, setEndereco] = useState("");
+  const [bairro, setBairro] = useState("");
+  const [descricaoPedido, setDescricaoPedido] = useState("");
+  const [valorItensTexto, setValorItensTexto] = useState("");
+  const [taxaEntregaTexto, setTaxaEntregaTexto] = useState("5,00");
+  const [formaPagamento, setFormaPagamento] = useState<FormaPagamentoEntrega>("PIX");
+  const [trocoParaTexto, setTrocoParaTexto] = useState("");
+  const [nomeEntregador, setNomeEntregador] = useState("");
+  const [observacao, setObservacao] = useState("");
+
+  // Form taxa por bairro
+  const [novoBairro, setNovoBairro] = useState("");
+  const [novoValorTaxa, setNovoValorTaxa] = useState("");
+
+  const carregar = useCallback(async () => {
+    try {
+      setPainel(await carregarPainelEntregasAction());
+    } catch {
+      setAviso("Acesso exclusivo de Caixa ou Gerente. Faça login para continuar.");
+    }
+  }, []);
+
+  useEffect(() => {
+    void carregar();
+  }, [carregar]);
+
+  async function registrarEntrega(evento: React.FormEvent) {
+    evento.preventDefault();
+    if (salvando) return;
+    setSalvando(true);
+    setAviso("");
+    try {
+      const resultado = await criarEntregaAction({
+        clienteNome,
+        clienteTelefone,
+        endereco,
+        bairro,
+        descricaoPedido,
+        valorItensTexto,
+        taxaEntregaTexto,
+        formaPagamento,
+        trocoParaTexto,
+        nomeEntregador,
+        observacao,
+      });
+      if (resultado.sucesso) {
+        setClienteNome("");
+        setClienteTelefone("");
+        setEndereco("");
+        setDescricaoPedido("");
+        setValorItensTexto("");
+        setTrocoParaTexto("");
+        setObservacao("");
+        setAviso("Entrega registrada com sucesso.");
+        await carregar();
+      } else {
+        setAviso(resultado.erro);
+      }
+    } catch {
+      setAviso("Não foi possível registrar a entrega.");
+    } finally {
+      setSalvando(false);
+    }
+  }
+
+  async function mudarStatus(id: string, status: StatusEntrega, entregador?: string) {
+    setSalvando(true);
+    try {
+      const resultado = await atualizarStatusEntregaAction({ id, status, nomeEntregador: entregador });
+      if (!resultado.sucesso) setAviso(resultado.erro);
+      await carregar();
+    } catch {
+      setAviso("Não foi possível atualizar o status.");
+    } finally {
+      setSalvando(false);
+    }
+  }
+
+  return (
+    <main className="mx-auto max-w-6xl space-y-5 p-4 sm:p-6">
+      <style>{`
+        @media print {
+          .nao-imprimir { display: none !important; }
+          .barra-lateral { display: none !important; }
+          .area-impressao { display: block !important; box-shadow: none !important; border: 1px solid #ccc !important; }
+        }
+      `}</style>
+
+      <header className="nao-imprimir flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-3">
+          <span className="grid h-11 w-11 place-items-center rounded-xl bg-[#f3ead4] text-[#7c5c1e]">
+            <Motorbike size={22} />
+          </span>
+          <div>
+            <h1 className="text-2xl font-bold text-[#1f1c17]">Entregas próprias</h1>
+            <p className="text-sm text-[#6a604e]">
+              Separado do caixa do Bessa · Taxas configuráveis por bairro e acerto por motoboy.
+            </p>
+          </div>
+        </div>
+        <button
+          type="button"
+          onClick={() => window.print()}
+          className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-[#d6c6a5] bg-white px-4 py-2 text-sm font-bold text-[#5a451c] hover:bg-[#faf4e8] cursor-pointer"
+        >
+          <Printer size={16} />
+          Imprimir acerto
+        </button>
+      </header>
+
+      {aviso && (
+        <p role="status" className="nao-imprimir rounded-xl border border-[#e3d2ab] bg-[#fdf6e3] px-4 py-2.5 text-sm font-medium text-[#4a3812]">
+          {aviso}
+        </p>
+      )}
+
+      {painel && (
+        <section className="nao-imprimir grid grid-cols-2 gap-3 sm:grid-cols-4">
+          <div className="rounded-2xl border border-[#e5dcc8] bg-[#fffdf8] p-4">
+            <p className="text-xs font-semibold uppercase text-[#6a604e]">Entregas hoje</p>
+            <p className="mt-1 text-2xl font-extrabold text-[#1f1c17]">{painel.resumo.totalEntregasAtivas}</p>
+          </div>
+          <div className="rounded-2xl border border-[#e5dcc8] bg-[#fffdf8] p-4">
+            <p className="text-xs font-semibold uppercase text-[#6a604e]">Concluídas</p>
+            <p className="mt-1 text-2xl font-extrabold text-emerald-700">{painel.resumo.totalEntregues}</p>
+          </div>
+          <div className="rounded-2xl border border-[#e5dcc8] bg-[#fffdf8] p-4">
+            <p className="text-xs font-semibold uppercase text-[#6a604e]">Total pedidos</p>
+            <p className="mt-1 text-2xl font-extrabold text-[#1f1c17]">
+              {CalculadoraFinanceira.formatarMoedaBRL(painel.resumo.totalPedidosCentavos)}
+            </p>
+          </div>
+          <div className="rounded-2xl border border-[#e5dcc8] bg-[#fffdf8] p-4">
+            <p className="text-xs font-semibold uppercase text-[#6a604e]">Total taxas</p>
+            <p className="mt-1 text-2xl font-extrabold text-[#7c5c1e]">
+              {CalculadoraFinanceira.formatarMoedaBRL(painel.resumo.totalTaxasCentavos)}
+            </p>
+          </div>
+        </section>
+      )}
+
+      <div className="nao-imprimir grid gap-5 lg:grid-cols-3">
+        <form onSubmit={registrarEntrega} className="space-y-3 rounded-2xl border border-[#e5dcc8] bg-[#fffdf8] p-4 lg:col-span-2">
+          <h2 className="text-base font-bold text-[#1f1c17]">Nova entrega</h2>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <label className="text-xs font-bold text-[#4d4435]">
+              Cliente *
+              <input required value={clienteNome} onChange={(e) => setClienteNome(e.target.value)} className="mt-1 w-full rounded-lg border border-[#dfd5c0] bg-white px-3 py-2 text-sm" />
+            </label>
+            <label className="text-xs font-bold text-[#4d4435]">
+              Telefone / WhatsApp
+              <input value={clienteTelefone} onChange={(e) => setClienteTelefone(e.target.value)} className="mt-1 w-full rounded-lg border border-[#dfd5c0] bg-white px-3 py-2 text-sm" />
+            </label>
+          </div>
+
+          <div className="grid gap-3 sm:grid-cols-2">
+            <label className="text-xs font-bold text-[#4d4435]">
+              Endereço *
+              <input required value={endereco} onChange={(e) => setEndereco(e.target.value)} placeholder="Rua, número, apto/ref." className="mt-1 w-full rounded-lg border border-[#dfd5c0] bg-white px-3 py-2 text-sm" />
+            </label>
+            <label className="text-xs font-bold text-[#4d4435]">
+              Bairro *
+              <input required value={bairro} onChange={(e) => setBairro(e.target.value)} placeholder="Ex.: Bessa" className="mt-1 w-full rounded-lg border border-[#dfd5c0] bg-white px-3 py-2 text-sm" />
+            </label>
+          </div>
+
+          {painel && painel.taxas.length > 0 && (
+            <div className="flex flex-wrap gap-1.5" role="group" aria-label="Bairros cadastrados">
+              {painel.taxas.map((t) => (
+                <button
+                  type="button"
+                  key={t.id}
+                  onClick={() => {
+                    setBairro(t.bairro);
+                    setTaxaEntregaTexto(formatarCentavosInput(t.valorCentavos));
+                  }}
+                  className={`rounded-lg border px-2.5 py-1 text-xs font-bold cursor-pointer ${
+                    bairro.toLowerCase() === t.bairro.toLowerCase()
+                      ? "border-[#7c5c1e] bg-[#7c5c1e] text-white"
+                      : "border-[#e0d5bd] bg-white text-[#4a3e2b] hover:bg-[#f6efe0]"
+                  }`}
+                >
+                  {t.bairro} · {CalculadoraFinanceira.formatarMoedaBRL(t.valorCentavos)}
+                </button>
+              ))}
+            </div>
+          )}
+
+          <label className="block text-xs font-bold text-[#4d4435]">
+            Itens do pedido *
+            <input required value={descricaoPedido} onChange={(e) => setDescricaoPedido(e.target.value)} placeholder="Ex.: 2x Quentinha, 1x Coca-Cola 1L" className="mt-1 w-full rounded-lg border border-[#dfd5c0] bg-white px-3 py-2 text-sm" />
+          </label>
+
+          <div className="grid gap-3 sm:grid-cols-3">
+            <label className="text-xs font-bold text-[#4d4435]">
+              Valor dos itens (R$) *
+              <input required value={valorItensTexto} onChange={(e) => setValorItensTexto(e.target.value)} placeholder="46,00" className="mt-1 w-full rounded-lg border border-[#dfd5c0] bg-white px-3 py-2 text-sm" />
+            </label>
+            <label className="text-xs font-bold text-[#4d4435]">
+              Taxa de entrega (R$) *
+              <input required value={taxaEntregaTexto} onChange={(e) => setTaxaEntregaTexto(e.target.value)} placeholder="5,00" className="mt-1 w-full rounded-lg border border-[#dfd5c0] bg-white px-3 py-2 text-sm" />
+            </label>
+            <label className="text-xs font-bold text-[#4d4435]">
+              Entregador / Motoboy
+              <input list="lista-entregadores" value={nomeEntregador} onChange={(e) => setNomeEntregador(e.target.value)} placeholder="Nome do motoboy" className="mt-1 w-full rounded-lg border border-[#dfd5c0] bg-white px-3 py-2 text-sm" />
+              <datalist id="lista-entregadores">
+                {(painel?.entregadoresSugeridos ?? []).map((n) => (
+                  <option key={n} value={n} />
+                ))}
+              </datalist>
+            </label>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            {(["PIX", "DINHEIRO", "CARTAO"] as const).map((fp) => (
+              <button
+                type="button"
+                key={fp}
+                onClick={() => setFormaPagamento(fp)}
+                className={`rounded-lg border px-3 py-1.5 text-xs font-bold cursor-pointer ${
+                  formaPagamento === fp
+                    ? "border-[#7c5c1e] bg-[#7c5c1e] text-white"
+                    : "border-[#e0d5bd] bg-white text-[#4a3e2b]"
+                }`}
+              >
+                {fp === "PIX" ? "Pix" : fp === "DINHEIRO" ? "Dinheiro" : "Cartão"}
+              </button>
+            ))}
+            {formaPagamento === "DINHEIRO" && (
+              <input
+                value={trocoParaTexto}
+                onChange={(e) => setTrocoParaTexto(e.target.value)}
+                placeholder="Troco para R$"
+                className="w-36 rounded-lg border border-[#dfd5c0] bg-white px-3 py-1.5 text-xs"
+              />
+            )}
+            <input
+              value={observacao}
+              onChange={(e) => setObservacao(e.target.value)}
+              placeholder="Observação (opcional)"
+              className="flex-1 rounded-lg border border-[#dfd5c0] bg-white px-3 py-1.5 text-xs"
+            />
+          </div>
+
+          <button
+            type="submit"
+            disabled={salvando}
+            className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#7c5c1e] px-4 text-sm font-bold text-white hover:bg-[#674b17] disabled:opacity-50 cursor-pointer"
+          >
+            <Plus size={16} />
+            {salvando ? "Salvando…" : "Registrar entrega"}
+          </button>
+        </form>
+
+        <section className="space-y-3 rounded-2xl border border-[#e5dcc8] bg-[#fffdf8] p-4">
+          <h2 className="text-base font-bold text-[#1f1c17]">Taxas por bairro</h2>
+          <form
+            className="grid gap-2"
+            onSubmit={async (e) => {
+              e.preventDefault();
+              if (salvando) return;
+              setSalvando(true);
+              const res = await salvarTaxaBairroAction({ bairro: novoBairro, valorTexto: novoValorTaxa });
+              if (res.sucesso) {
+                setNovoBairro("");
+                setNovoValorTaxa("");
+                await carregar();
+              } else {
+                setAviso(res.erro);
+              }
+              setSalvando(false);
+            }}
+          >
+            <input required value={novoBairro} onChange={(e) => setNovoBairro(e.target.value)} placeholder="Nome do bairro" className="rounded-lg border border-[#dfd5c0] bg-white px-3 py-2 text-sm" />
+            <div className="flex gap-2">
+              <input required value={novoValorTaxa} onChange={(e) => setNovoValorTaxa(e.target.value)} placeholder="Taxa (ex.: 6,00)" className="flex-1 rounded-lg border border-[#dfd5c0] bg-white px-3 py-2 text-sm" />
+              <button type="submit" disabled={salvando} className="rounded-lg bg-[#7c5c1e] px-3 py-2 text-xs font-bold text-white cursor-pointer">
+                Salvar
+              </button>
+            </div>
+          </form>
+
+          <div className="space-y-1.5">
+            {(painel?.taxas ?? []).map((t) => (
+              <div key={t.id} className="flex items-center justify-between rounded-lg border border-[#ece3d1] bg-white px-3 py-2 text-sm">
+                <span className="font-medium text-[#2b2419]">
+                  {t.bairro} · <strong className="text-[#7c5c1e]">{CalculadoraFinanceira.formatarMoedaBRL(t.valorCentavos)}</strong>
+                </span>
+                <button
+                  type="button"
+                  aria-label={`Remover taxa de ${t.bairro}`}
+                  onClick={async () => {
+                    const res = await removerTaxaBairroAction(t.id);
+                    if (!res.sucesso) setAviso(res.erro);
+                    await carregar();
+                  }}
+                  className="text-red-600 hover:text-red-800 cursor-pointer"
+                >
+                  <Trash2 size={15} />
+                </button>
+              </div>
+            ))}
+          </div>
+        </section>
+      </div>
+
+      {painel && (
+        <section className="nao-imprimir space-y-2 rounded-2xl border border-[#e5dcc8] bg-[#fffdf8] p-4">
+          <h2 className="text-base font-bold text-[#1f1c17]">Entregas de hoje ({painel.entregas.length})</h2>
+          {painel.entregas.length === 0 ? (
+            <p className="text-sm text-[#6a604e]">Nenhuma entrega registrada hoje.</p>
+          ) : (
+            <div className="space-y-2">
+              {painel.entregas.map((e) => (
+                <article key={e.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#e6decb] bg-white p-3">
+                  <div className="min-w-0 flex-1 space-y-0.5">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <strong className="text-sm text-[#1f1c17]">{e.clienteNome}</strong>
+                      <span className={`rounded-full border px-2 py-0.5 text-[11px] font-bold ${corStatus(e.status)}`}>
+                        {rotuloStatus(e.status)}
+                      </span>
+                      <span className="text-xs font-semibold text-[#7c5c1e]">
+                        {e.bairro} · Taxa {CalculadoraFinanceira.formatarMoedaBRL(e.taxaEntregaCentavos)}
+                      </span>
+                    </div>
+                    <p className="text-xs text-[#4d4435]">{e.endereco}{e.clienteTelefone ? ` · ${e.clienteTelefone}` : ""}</p>
+                    <p className="text-xs text-[#6a604e]">
+                      {e.descricaoPedido} — <strong>{CalculadoraFinanceira.formatarMoedaBRL(e.valorTotalCentavos)}</strong> ({e.formaPagamento}
+                      {e.trocoParaCentavos ? `, troco p/ ${CalculadoraFinanceira.formatarMoedaBRL(e.trocoParaCentavos)}` : ""})
+                      {e.nomeEntregador ? ` · Motoboy: ${e.nomeEntregador}` : ""}
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {e.status === "PREPARANDO" && (
+                      <button type="button" onClick={() => mudarStatus(e.id, "SAIU_ENTREGA")} className="inline-flex items-center gap-1 rounded-lg bg-blue-600 px-2.5 py-1.5 text-xs font-bold text-white cursor-pointer">
+                        <Clock size={13} /> Saiu
+                      </button>
+                    )}
+                    {e.status !== "ENTREGUE" && e.status !== "CANCELADA" && (
+                      <button type="button" onClick={() => mudarStatus(e.id, "ENTREGUE")} className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-2.5 py-1.5 text-xs font-bold text-white cursor-pointer">
+                        <CheckCircle2 size={13} /> Entregue
+                      </button>
+                    )}
+                    {e.status !== "CANCELADA" && e.status !== "ENTREGUE" && (
+                      <button type="button" onClick={() => mudarStatus(e.id, "CANCELADA")} className="inline-flex items-center gap-1 rounded-lg border border-red-200 bg-red-50 px-2.5 py-1.5 text-xs font-bold text-red-700 cursor-pointer">
+                        <XCircle size={13} /> Cancelar
+                      </button>
+                    )}
+                  </div>
+                </article>
+              ))}
+            </div>
+          )}
+        </section>
+      )}
+
+      {painel && (
+        <section className="area-impressao rounded-2xl border border-[#e5dcc8] bg-[#fffdf8] p-4">
+          <div className="mb-3 flex items-center justify-between">
+            <div>
+              <h2 className="text-base font-bold text-[#1f1c17]">Acerto de motoboys — {painel.dataReferencia}</h2>
+              <p className="text-xs text-[#6a604e]">Considera apenas entregas concluídas (Entregue).</p>
+            </div>
+            <strong className="text-sm text-[#7c5c1e]">
+              Total em taxas: {CalculadoraFinanceira.formatarMoedaBRL(
+                painel.acertos.reduce((acc, a) => acc + a.totalTaxasCentavos, 0)
+              )}
+            </strong>
+          </div>
+          {painel.acertos.length === 0 ? (
+            <p className="text-sm text-[#6a604e]">Nenhuma entrega concluída hoje para fechar acerto.</p>
+          ) : (
+            <table className="w-full text-left text-sm">
+              <thead>
+                <tr className="border-b border-[#e5dcc8] text-xs uppercase text-[#6a604e]">
+                  <th className="py-2">Entregador</th>
+                  <th className="py-2">Entregas</th>
+                  <th className="py-2">Valor recebido (Dinheiro)</th>
+                  <th className="py-2">Total pedidos</th>
+                  <th className="py-2 text-right">Taxas a pagar</th>
+                </tr>
+              </thead>
+              <tbody>
+                {painel.acertos.map((a) => (
+                  <tr key={a.nomeEntregador} className="border-b border-[#f1eadd]">
+                    <td className="py-2 font-bold text-[#1f1c17]">{a.nomeEntregador}</td>
+                    <td className="py-2">{a.quantidadeEntregas}</td>
+                    <td className="py-2">{CalculadoraFinanceira.formatarMoedaBRL(a.totalDinheiroCentavos)}</td>
+                    <td className="py-2">{CalculadoraFinanceira.formatarMoedaBRL(a.totalPedidosCentavos)}</td>
+                    <td className="py-2 text-right font-extrabold text-[#7c5c1e]">
+                      {CalculadoraFinanceira.formatarMoedaBRL(a.totalTaxasCentavos)}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </section>
+      )}
+    </main>
+  );
+}

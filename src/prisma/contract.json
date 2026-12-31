@@ -24,6 +24,10 @@
       "model": "ConsumoEquipe",
       "namespace": "public"
     },
+    "EntregaPropria": {
+      "model": "EntregaPropria",
+      "namespace": "public"
+    },
     "EventoCedula": {
       "model": "EventoCedula",
       "namespace": "public"
@@ -58,6 +62,10 @@
     },
     "SessaoAcesso": {
       "model": "SessaoAcesso",
+      "namespace": "public"
+    },
+    "TaxaEntregaPorBairro": {
+      "model": "TaxaEntregaPorBairro",
       "namespace": "public"
     },
     "TentativaAcesso": {
@@ -112,6 +120,23 @@
               {
                 "name": "DEBITO",
                 "value": "DEBITO"
+              }
+            ]
+          },
+          "FormaPagamentoEntrega": {
+            "codecId": "pg/text@1",
+            "members": [
+              {
+                "name": "PIX",
+                "value": "PIX"
+              },
+              {
+                "name": "DINHEIRO",
+                "value": "DINHEIRO"
+              },
+              {
+                "name": "CARTAO",
+                "value": "CARTAO"
               }
             ]
           },
@@ -180,6 +205,27 @@
               {
                 "name": "PAGO",
                 "value": "PAGO"
+              }
+            ]
+          },
+          "StatusEntrega": {
+            "codecId": "pg/text@1",
+            "members": [
+              {
+                "name": "PREPARANDO",
+                "value": "PREPARANDO"
+              },
+              {
+                "name": "SAIU_ENTREGA",
+                "value": "SAIU_ENTREGA"
+              },
+              {
+                "name": "ENTREGUE",
+                "value": "ENTREGUE"
+              },
+              {
+                "name": "CANCELADA",
+                "value": "CANCELADA"
               }
             ]
           },
@@ -928,6 +974,244 @@
               },
               "namespaceId": "public",
               "table": "ConsumoEquipe"
+            }
+          },
+          "EntregaPropria": {
+            "fields": {
+              "bairro": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "canceladaEm": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 3
+                  }
+                }
+              },
+              "clienteNome": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "clienteTelefone": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "criadoEm": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 3
+                  }
+                }
+              },
+              "descricaoPedido": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "endereco": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "entregueEm": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 3
+                  }
+                }
+              },
+              "formaPagamento": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                },
+                "valueSet": {
+                  "entityKind": "enum",
+                  "entityName": "FormaPagamentoEntrega",
+                  "namespaceId": "public",
+                  "plane": "domain"
+                }
+              },
+              "id": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/uuid@1",
+                  "kind": "scalar"
+                }
+              },
+              "nomeEntregador": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "observacao": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "saiuEm": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 3
+                  }
+                }
+              },
+              "sincronizado": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/bool@1",
+                  "kind": "scalar"
+                }
+              },
+              "sincronizadoEm": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 3
+                  }
+                }
+              },
+              "status": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                },
+                "valueSet": {
+                  "entityKind": "enum",
+                  "entityName": "StatusEntrega",
+                  "namespaceId": "public",
+                  "plane": "domain"
+                }
+              },
+              "taxaEntregaCentavos": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              },
+              "trocoParaCentavos": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              },
+              "valorItensCentavos": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              },
+              "valorTotalCentavos": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              }
+            },
+            "relations": {},
+            "storage": {
+              "fields": {
+                "bairro": {
+                  "column": "bairro"
+                },
+                "canceladaEm": {
+                  "column": "canceladaEm"
+                },
+                "clienteNome": {
+                  "column": "clienteNome"
+                },
+                "clienteTelefone": {
+                  "column": "clienteTelefone"
+                },
+                "criadoEm": {
+                  "column": "criadoEm"
+                },
+                "descricaoPedido": {
+                  "column": "descricaoPedido"
+                },
+                "endereco": {
+                  "column": "endereco"
+                },
+                "entregueEm": {
+                  "column": "entregueEm"
+                },
+                "formaPagamento": {
+                  "column": "formaPagamento"
+                },
+                "id": {
+                  "column": "id"
+                },
+                "nomeEntregador": {
+                  "column": "nomeEntregador"
+                },
+                "observacao": {
+                  "column": "observacao"
+                },
+                "saiuEm": {
+                  "column": "saiuEm"
+                },
+                "sincronizado": {
+                  "column": "sincronizado"
+                },
+                "sincronizadoEm": {
+                  "column": "sincronizadoEm"
+                },
+                "status": {
+                  "column": "status"
+                },
+                "taxaEntregaCentavos": {
+                  "column": "taxaEntregaCentavos"
+                },
+                "trocoParaCentavos": {
+                  "column": "trocoParaCentavos"
+                },
+                "valorItensCentavos": {
+                  "column": "valorItensCentavos"
+                },
+                "valorTotalCentavos": {
+                  "column": "valorTotalCentavos"
+                }
+              },
+              "namespaceId": "public",
+              "table": "EntregaPropria"
             }
           },
           "EventoCedula": {
@@ -2078,6 +2362,70 @@
               "table": "SessaoAcesso"
             }
           },
+          "TaxaEntregaPorBairro": {
+            "fields": {
+              "ativa": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/bool@1",
+                  "kind": "scalar"
+                }
+              },
+              "bairro": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "criadoEm": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 3
+                  }
+                }
+              },
+              "id": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/uuid@1",
+                  "kind": "scalar"
+                }
+              },
+              "valorCentavos": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              }
+            },
+            "relations": {},
+            "storage": {
+              "fields": {
+                "ativa": {
+                  "column": "ativa"
+                },
+                "bairro": {
+                  "column": "bairro"
+                },
+                "criadoEm": {
+                  "column": "criadoEm"
+                },
+                "id": {
+                  "column": "id"
+                },
+                "valorCentavos": {
+                  "column": "valorCentavos"
+                }
+              },
+              "namespaceId": "public",
+              "table": "TaxaEntregaPorBairro"
+            }
+          },
           "TentativaAcesso": {
             "fields": {
               "chave": {
@@ -3083,6 +3431,186 @@
                   ],
                   "name": "ConsumoEquipe_produtoId_idx_eb62fdb9",
                   "prefix": "ConsumoEquipe_produtoId_idx",
+                  "unique": false
+                }
+              ],
+              "primaryKey": {
+                "columns": [
+                  "id"
+                ]
+              },
+              "uniques": []
+            },
+            "EntregaPropria": {
+              "checks": [
+                {
+                  "expression": "\"formaPagamento\" IN ('PIX', 'DINHEIRO', 'CARTAO')",
+                  "name": "EntregaPropria_formaPagamento_check_df2e1d05",
+                  "prefix": "EntregaPropria_formaPagamento_check"
+                },
+                {
+                  "expression": "\"status\" IN ('PREPARANDO', 'SAIU_ENTREGA', 'ENTREGUE', 'CANCELADA')",
+                  "name": "EntregaPropria_status_check_6e0a42b9",
+                  "prefix": "EntregaPropria_status_check"
+                }
+              ],
+              "columns": {
+                "bairro": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": false
+                },
+                "canceladaEm": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "dataType": "pg/timestamptz",
+                  "nullable": true,
+                  "typeParams": {
+                    "precision": 3
+                  }
+                },
+                "clienteNome": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": false
+                },
+                "clienteTelefone": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": true
+                },
+                "criadoEm": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "dataType": "pg/timestamptz",
+                  "default": {
+                    "expression": "now()",
+                    "kind": "function"
+                  },
+                  "nullable": false,
+                  "typeParams": {
+                    "precision": 3
+                  }
+                },
+                "descricaoPedido": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": false
+                },
+                "endereco": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": false
+                },
+                "entregueEm": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "dataType": "pg/timestamptz",
+                  "nullable": true,
+                  "typeParams": {
+                    "precision": 3
+                  }
+                },
+                "formaPagamento": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": false,
+                  "valueSet": {
+                    "entityKind": "valueSet",
+                    "entityName": "FormaPagamentoEntrega",
+                    "namespaceId": "public",
+                    "plane": "storage"
+                  }
+                },
+                "id": {
+                  "codecId": "pg/uuid@1",
+                  "dataType": "pg/uuid",
+                  "nullable": false
+                },
+                "nomeEntregador": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": true
+                },
+                "observacao": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": true
+                },
+                "saiuEm": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "dataType": "pg/timestamptz",
+                  "nullable": true,
+                  "typeParams": {
+                    "precision": 3
+                  }
+                },
+                "sincronizado": {
+                  "codecId": "pg/bool@1",
+                  "dataType": "pg/bool",
+                  "default": {
+                    "kind": "literal",
+                    "value": false
+                  },
+                  "nullable": false
+                },
+                "sincronizadoEm": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "dataType": "pg/timestamptz",
+                  "nullable": true,
+                  "typeParams": {
+                    "precision": 3
+                  }
+                },
+                "status": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "default": {
+                    "kind": "literal",
+                    "value": "PREPARANDO"
+                  },
+                  "nullable": false,
+                  "valueSet": {
+                    "entityKind": "valueSet",
+                    "entityName": "StatusEntrega",
+                    "namespaceId": "public",
+                    "plane": "storage"
+                  }
+                },
+                "taxaEntregaCentavos": {
+                  "codecId": "pg/int4@1",
+                  "dataType": "pg/int4",
+                  "nullable": false
+                },
+                "trocoParaCentavos": {
+                  "codecId": "pg/int4@1",
+                  "dataType": "pg/int4",
+                  "nullable": true
+                },
+                "valorItensCentavos": {
+                  "codecId": "pg/int4@1",
+                  "dataType": "pg/int4",
+                  "nullable": false
+                },
+                "valorTotalCentavos": {
+                  "codecId": "pg/int4@1",
+                  "dataType": "pg/int4",
+                  "nullable": false
+                }
+              },
+              "foreignKeys": [],
+              "indexes": [
+                {
+                  "columns": [
+                    "criadoEm"
+                  ],
+                  "name": "EntregaPropria_criadoEm_idx_f1f7cf71",
+                  "prefix": "EntregaPropria_criadoEm_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
+                    "status"
+                  ],
+                  "name": "EntregaPropria_status_idx_e98638ab",
+                  "prefix": "EntregaPropria_status_idx",
                   "unique": false
                 }
               ],
@@ -4135,6 +4663,60 @@
               },
               "uniques": []
             },
+            "TaxaEntregaPorBairro": {
+              "columns": {
+                "ativa": {
+                  "codecId": "pg/bool@1",
+                  "dataType": "pg/bool",
+                  "default": {
+                    "kind": "literal",
+                    "value": true
+                  },
+                  "nullable": false
+                },
+                "bairro": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": false
+                },
+                "criadoEm": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "dataType": "pg/timestamptz",
+                  "default": {
+                    "expression": "now()",
+                    "kind": "function"
+                  },
+                  "nullable": false,
+                  "typeParams": {
+                    "precision": 3
+                  }
+                },
+                "id": {
+                  "codecId": "pg/uuid@1",
+                  "dataType": "pg/uuid",
+                  "nullable": false
+                },
+                "valorCentavos": {
+                  "codecId": "pg/int4@1",
+                  "dataType": "pg/int4",
+                  "nullable": false
+                }
+              },
+              "foreignKeys": [],
+              "indexes": [],
+              "primaryKey": {
+                "columns": [
+                  "id"
+                ]
+              },
+              "uniques": [
+                {
+                  "columns": [
+                    "bairro"
+                  ]
+                }
+              ]
+            },
             "TentativaAcesso": {
               "columns": {
                 "chave": {
@@ -4403,6 +4985,14 @@
                 "DEBITO"
               ]
             },
+            "FormaPagamentoEntrega": {
+              "kind": "valueSet",
+              "values": [
+                "PIX",
+                "DINHEIRO",
+                "CARTAO"
+              ]
+            },
             "ModoOperacao": {
               "kind": "valueSet",
               "values": [
@@ -4433,6 +5023,15 @@
               "values": [
                 "ABERTO",
                 "PAGO"
+              ]
+            },
+            "StatusEntrega": {
+              "kind": "valueSet",
+              "values": [
+                "PREPARANDO",
+                "SAIU_ENTREGA",
+                "ENTREGUE",
+                "CANCELADA"
               ]
             },
             "StatusTurno": {
@@ -4472,10 +5071,10 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "977325cd3dbcef711580dd1d455f4fc8d7eb2267b90e27d171d8d9159de3ea9a"
+    "storageHash": "735942368c42f7040e7fad021b70e6c35a35a0e34a5def6cb894c0085b18987f"
   },
   "execution": {
-    "executionHash": "ffa9f335a2512410c500648d12e0a40c2212d60680688f4852ea737592025094",
+    "executionHash": "43d13de0f9a0a0a6f7c47c408c8c7e8511f34d869cf085b399d92c18b26199a6",
     "mutations": {
       "defaults": [
         {
@@ -4527,7 +5126,29 @@
             "kind": "generator"
           },
           "ref": {
+            "entry": "EntregaPropria",
+            "field": "id",
+            "namespace": "public"
+          }
+        },
+        {
+          "onCreate": {
+            "id": "uuidv4",
+            "kind": "generator"
+          },
+          "ref": {
             "entry": "MovimentacaoEstoque",
+            "field": "id",
+            "namespace": "public"
+          }
+        },
+        {
+          "onCreate": {
+            "id": "uuidv4",
+            "kind": "generator"
+          },
+          "ref": {
+            "entry": "TaxaEntregaPorBairro",
             "field": "id",
             "namespace": "public"
           }

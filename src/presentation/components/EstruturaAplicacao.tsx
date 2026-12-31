@@ -2,7 +2,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { UtensilsCrossed, LayoutGrid, Wallet, Package, PackageSearch, ClipboardList, ChartNoAxesCombined, CircleHelp, Power, ArrowUpRight } from "lucide-react";
+import { UtensilsCrossed, LayoutGrid, Wallet, Package, PackageSearch, ClipboardList, Motorbike, ChartNoAxesCombined, CircleHelp, Power, ArrowUpRight } from "lucide-react";
 import { obterSessaoAtualAction, encerrarSessaoAction, type SessaoOperador } from "@/actions/autenticacao";
 
 const caminhos = [
@@ -11,6 +11,7 @@ const caminhos = [
   { destino: "/cadastros", nome: "Cadastros", icone: Package, caixa: true },
   { destino: "/estoque", nome: "Estoque", icone: PackageSearch, caixa: true },
   { destino: "/consumo", nome: "Consumo", icone: ClipboardList, caixa: true },
+  { destino: "/entregas", nome: "Entregas", icone: Motorbike, caixa: true },
   { destino: "/relatorios", nome: "Relatórios", icone: ChartNoAxesCombined, caixa: true },
   { destino: "/ajuda", nome: "Ajuda", icone: CircleHelp, caixa: false },
 ];

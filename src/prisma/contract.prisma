@@ -59,6 +59,19 @@ enum FormaAcertoEquipe {
   DINHEIRO
 }
 
+enum StatusEntrega {
+  PREPARANDO
+  SAIU_ENTREGA
+  ENTREGUE
+  CANCELADA
+}
+
+enum FormaPagamentoEntrega {
+  PIX
+  DINHEIRO
+  CARTAO
+}
+
 model ConfiguracaoRestaurante {
   id           Int          @id @default(1)
   modoOperacao ModoOperacao @default(COMANDA_PAPEL)
@@ -282,4 +295,37 @@ model TentativaAcesso {
   chave          String   @id
   quantidade     Int      @default(0)
   inicioJanela   DateTime @default(now())
+}
+
+model TaxaEntregaPorBairro {
+  id            Uuid     @id @onCreate(uuid())
+  bairro        String   @unique
+  valorCentavos Int
+  ativa         Boolean  @default(true)
+  criadoEm      DateTime @default(now())
+}
+
+model EntregaPropria {
+  id                  Uuid                  @id @onCreate(uuid())
+  clienteNome         String
+  clienteTelefone     String?
+  endereco            String
+  bairro              String
+  descricaoPedido     String
+  valorItensCentavos  Int
+  taxaEntregaCentavos Int
+  valorTotalCentavos  Int
+  formaPagamento      FormaPagamentoEntrega
+  trocoParaCentavos   Int?
+  nomeEntregador      String?
+  observacao          String?
+  status              StatusEntrega         @default(PREPARANDO)
+  criadoEm            DateTime              @default(now())
+  saiuEm              DateTime?
+  entregueEm          DateTime?
+  canceladaEm         DateTime?
+  sincronizado        Boolean               @default(false)
+  sincronizadoEm      DateTime?
+  @@index([criadoEm])
+  @@index([status])
 }
