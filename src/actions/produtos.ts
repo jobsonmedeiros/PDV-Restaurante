@@ -15,6 +15,7 @@ export interface ProdutoGestao {
   codigoRapido: string | null;
   precoCentavos: number;
   disponivel: boolean;
+  vaiParaEntrega: boolean;
   ativo: boolean;
   controlarEstoque: boolean;
   estoqueMinimo: number;
@@ -184,6 +185,29 @@ export async function excluirProdutoAction(produtoId: number) {
       if (!produto) throw new ErroRegra("Produto inválido.");
       await transacao.orm.public.Produto.where({ id: produtoId }).update({ ativo: false, disponivel: false });
       await registrarEventoComanda(transacao, operador.id, "EXCLUSAO_PRODUTO", { produtoId, nome: produto.nome });
+      return { sucesso: true as const };
+    });
+  });
+}
+
+export async function alternarVaiParaEntregaAction(produtoId: number, vaiParaEntrega: boolean) {
+  return executarAcao(async () => {
+    const operador = await exigirSessao(["CAIXA", "GERENTE"]);
+    validarInteiro(produtoId, "Produto", 1);
+    if (typeof vaiParaEntrega !== "boolean") {
+      throw new ErroRegra("Valor de entrega inválido.");
+    }
+    return transacaoOperacional(async (transacao) => {
+      const produto = await transacao.orm.public.Produto.where({ id: produtoId }).first();
+      if (!produto) throw new ErroRegra("Produto não encontrado.");
+      await transacao.orm.public.Produto.where({ id: produtoId }).update({
+        vaiParaEntrega,
+      });
+      await registrarEventoComanda(transacao, operador.id, "GESTAO_PRODUTO", {
+        operacao: "ALTERNAR_ENTREGA",
+        produtoId,
+        vaiParaEntrega,
+      });
       return { sucesso: true as const };
     });
   });

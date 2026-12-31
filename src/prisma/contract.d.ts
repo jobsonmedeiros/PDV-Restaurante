@@ -18,7 +18,7 @@ import type {
 } from '@prisma/orm-postgres/contract-types';
 
 export type StorageHash =
-  StorageHashBase<'e2a145d3889020ad8da94999f6cd567736e57e8b2748d6be66d899b0d4239039'>;
+  StorageHashBase<'91cfac0e1d9f045f507142a308f78e41699ffd1715c321cdbe5e10fda8878976'>;
 export type ExecutionHash =
   ExecutionHashBase<'43d13de0f9a0a0a6f7c47c408c8c7e8511f34d869cf085b399d92c18b26199a6'>;
 export type ProfileHash =
@@ -635,6 +635,7 @@ export namespace Models {
     imagemUrl: FieldOutputTypes['public']['Produto']['imagemUrl'];
     nome: FieldOutputTypes['public']['Produto']['nome'];
     precoCentavos: FieldOutputTypes['public']['Produto']['precoCentavos'];
+    vaiParaEntrega: FieldOutputTypes['public']['Produto']['vaiParaEntrega'];
     categoria: public_CategoriaProduto;
     consumosEquipe: public_ConsumoEquipe[];
     itensComanda: public_ItemComanda[];
@@ -2157,6 +2158,16 @@ type ContractBase = Omit<
                   readonly dataType: 'pg/int4';
                   readonly codecId: 'pg/int4@1';
                   readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly vaiParaEntrega: {
+                  readonly dataType: 'pg/bool';
+                  readonly codecId: 'pg/bool@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/bool@1', false>;
+                  };
                   readonly many: false;
                 };
               };
@@ -3754,6 +3765,10 @@ type ContractBase = Omit<
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
               };
+              readonly vaiParaEntrega: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/bool@1' };
+              };
             };
             readonly relations: {
               readonly categoria: {
@@ -3819,6 +3834,7 @@ type ContractBase = Omit<
                 readonly imagemUrl: { readonly column: 'imagemUrl' };
                 readonly nome: { readonly column: 'nome' };
                 readonly precoCentavos: { readonly column: 'precoCentavos' };
+                readonly vaiParaEntrega: { readonly column: 'vaiParaEntrega' };
               };
             };
           };

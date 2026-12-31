@@ -2190,6 +2190,13 @@
                   "codecId": "pg/int4@1",
                   "kind": "scalar"
                 }
+              },
+              "vaiParaEntrega": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/bool@1",
+                  "kind": "scalar"
+                }
               }
             },
             "relations": {
@@ -2295,6 +2302,9 @@
                 },
                 "precoCentavos": {
                   "column": "precoCentavos"
+                },
+                "vaiParaEntrega": {
+                  "column": "vaiParaEntrega"
                 }
               },
               "namespaceId": "public",
@@ -4573,6 +4583,15 @@
                   "codecId": "pg/int4@1",
                   "dataType": "pg/int4",
                   "nullable": false
+                },
+                "vaiParaEntrega": {
+                  "codecId": "pg/bool@1",
+                  "dataType": "pg/bool",
+                  "default": {
+                    "kind": "literal",
+                    "value": false
+                  },
+                  "nullable": false
                 }
               },
               "foreignKeys": [
@@ -5111,7 +5130,7 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "e2a145d3889020ad8da94999f6cd567736e57e8b2748d6be66d899b0d4239039"
+    "storageHash": "91cfac0e1d9f045f507142a308f78e41699ffd1715c321cdbe5e10fda8878976"
   },
   "execution": {
     "executionHash": "43d13de0f9a0a0a6f7c47c408c8c7e8511f34d869cf085b399d92c18b26199a6",

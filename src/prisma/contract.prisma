@@ -153,6 +153,7 @@ model Produto {
   codigoRapido         String?               @unique
   precoCentavos        Int
   disponivel           Boolean               @default(true)
+  vaiParaEntrega       Boolean               @default(false)
   ativo                Boolean               @default(true)
   criadoEm             DateTime              @default(now())
   itensComanda         ItemComanda[]

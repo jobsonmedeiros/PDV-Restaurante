@@ -89,7 +89,7 @@ export default function CardapioPublicoPage() {
         if (dados.taxas.length > 0) setBairroSelecionadoId(dados.taxas[0].id);
       } catch {
         if (!ativo) return;
-        setErro("N?o foi poss?vel carregar o card?pio agora. Tente novamente em instantes.");
+        setErro("Não foi possível carregar o cardápio agora. Tente novamente em instantes.");
       } finally {
         if (ativo) setCarregando(false);
       }
@@ -188,19 +188,19 @@ export default function CardapioPublicoPage() {
       return;
     }
     if (tipoRecebimento === "ENTREGA" && !endereco.trim()) {
-      setAvisoForm("Informe o endere?o de entrega.");
+      setAvisoForm("Informe o endereço de entrega.");
       return;
     }
 
     const linhasItens = itensCarrinho.map(
-      (i) => `? ${i.quantidade}x ${i.produto.nome} (${formatarReais(i.subtotalCentavos)})`
+      (i) => `• ${i.quantidade}x ${i.produto.nome} (${formatarReais(i.subtotalCentavos)})`
     );
 
     const rotuloPagamento =
-      formaPagamento === "PIX" ? "Pix" : formaPagamento === "DINHEIRO" ? "Dinheiro" : "Cart?o";
+      formaPagamento === "PIX" ? "Pix" : formaPagamento === "DINHEIRO" ? "Dinheiro" : "Cartão";
 
     const partes = [
-      "Ol?! Gostaria de fazer um pedido no *Restaurante do Chef*:",
+      "Olá! Gostaria de fazer um pedido no *Restaurante do Chef*:",
       "",
       ...linhasItens,
       "",
@@ -223,7 +223,7 @@ export default function CardapioPublicoPage() {
     partes.push("");
     partes.push(`*Nome:* ${clienteNome.trim()}`);
     if (tipoRecebimento === "ENTREGA") {
-      partes.push(`*Endere?o:* ${endereco.trim()}`);
+      partes.push(`*Endereço:* ${endereco.trim()}`);
       if (taxaSelecionada) partes.push(`*Bairro:* ${taxaSelecionada.bairro}`);
     }
     partes.push(`*Pagamento:* ${rotuloPagamento}`);
@@ -242,7 +242,7 @@ export default function CardapioPublicoPage() {
 
   return (
     <div className="min-h-screen bg-[#f8f5ef] text-[#1f1a14]">
-      <header className="border-b border-[#e5d8bd] bg-[#161310] text-[#fbf7ef]">
+      <div role="banner" style={{ backgroundColor: "#161310", color: "#fbf7ef" }} className="border-b border-[#e5d8bd]">
         <div className="mx-auto flex max-w-4xl items-center justify-between gap-4 px-4 py-5">
           <div className="flex items-center gap-3">
             <div className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl border border-[#b59045]/50 bg-[#231d16] text-[#d6b267]">
@@ -250,7 +250,7 @@ export default function CardapioPublicoPage() {
             </div>
             <div>
               <h1 className="text-xl font-bold tracking-tight">Restaurante do Chef</h1>
-              <p className="text-xs text-[#d6c9b2]">Card?pio digital ? Pedido direto no WhatsApp</p>
+              <p className="text-xs text-[#d6c9b2]">Cardápio digital · Pedido direto no WhatsApp</p>
             </div>
           </div>
 
@@ -264,7 +264,7 @@ export default function CardapioPublicoPage() {
             WhatsApp
           </a>
         </div>
-      </header>
+      </div>
 
       <main className="mx-auto max-w-4xl px-4 pb-28 pt-5">
         <div className="relative mb-4">
@@ -276,7 +276,8 @@ export default function CardapioPublicoPage() {
             type="text"
             value={busca}
             onChange={(e) => setBusca(e.target.value)}
-            placeholder="Buscar prato, suco, refrigerante ou picol?..."
+            style={{ paddingLeft: "2.75rem" }}
+            placeholder="Buscar prato, suco, refrigerante ou picolé..."
             className="w-full rounded-2xl border border-[#e3d6bc] bg-white py-3 pl-10 pr-4 text-sm outline-none transition focus:border-[#8c6b2f]"
           />
         </div>
@@ -314,7 +315,7 @@ export default function CardapioPublicoPage() {
         {carregando ? (
           <div className="flex flex-col items-center justify-center gap-3 rounded-2xl border border-[#e5d8bd] bg-white py-16 text-sm text-[#6b5d4a]">
             <Loader2 size={26} className="animate-spin text-[#8c6b2f]" />
-            Carregando card?pio...
+            Carregando cardápio...
           </div>
         ) : erro ? (
           <div className="rounded-2xl border border-red-200 bg-red-50 p-5 text-sm text-red-700">
@@ -560,7 +561,7 @@ export default function CardapioPublicoPage() {
                     type="text"
                     value={endereco}
                     onChange={(e) => setEndereco(e.target.value)}
-                    placeholder="Endere?o (rua, n?mero, apto/refer?ncia) *"
+                    placeholder="Endereço (rua, n?mero, apto/refer?ncia) *"
                     className="w-full rounded-xl border border-[#e3d6bc] bg-white px-3.5 py-2.5 text-sm outline-none focus:border-[#8c6b2f]"
                   />
                 )}
@@ -575,7 +576,7 @@ export default function CardapioPublicoPage() {
                     [
                       ["PIX", "Pix"],
                       ["DINHEIRO", "Dinheiro"],
-                      ["CARTAO", "Cart?o"],
+                      ["CARTAO", "Cartão"],
                     ] as const
                   ).map(([valor, rotulo]) => (
                     <button
@@ -607,7 +608,7 @@ export default function CardapioPublicoPage() {
                 type="text"
                 value={observacao}
                 onChange={(e) => setObservacao(e.target.value)}
-                placeholder="Observa??o (opcional)"
+                placeholder="Observação (opcional)"
                 className="w-full rounded-xl border border-[#e3d6bc] bg-white px-3.5 py-2.5 text-sm outline-none focus:border-[#8c6b2f]"
               />
 

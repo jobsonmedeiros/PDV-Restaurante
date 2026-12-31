@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { CalculadoraFinanceira } from "@/domain/services/CalculadoraFinanceira";
 import { editarProdutoAction, excluirProdutoAction, type ProdutoGestao } from "@/actions/produtos";
+import { alternarVaiParaEntregaAction } from "@/actions/produtos";
 import { CamposEstoqueProduto } from "./CamposEstoqueProduto";
 import { ChipsCategoriaComExclusao } from "./ChipsCategoriaComExclusao";
 import { FiltrosListaProdutos } from "./FiltrosListaProdutos";
