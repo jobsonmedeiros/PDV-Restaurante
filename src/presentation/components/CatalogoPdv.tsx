@@ -99,12 +99,9 @@ export function CatalogoPdv({
       ref={containerRef}
       className="relative z-30 w-full rounded-2xl border border-[#e3dbcb] bg-[#fbf8f2] px-3 py-2 shadow-sm"
       aria-label="Cardápio por categorias"
-      onMouseLeave={() => {
-        if (!buscaAtiva) setCategoriaAbertaId(null);
-      }}
     >
-      <div className="flex flex-wrap items-center gap-2">
-        <nav className="flex flex-1 flex-wrap items-center gap-1.5" aria-label="Categorias do cardápio">
+      <div className="flex items-center gap-2">
+        <nav className="flex min-w-0 flex-1 flex-nowrap items-center gap-1.5 overflow-x-auto pb-0.5" aria-label="Categorias do cardápio">
           {categorias.map((categoria) => {
             const Icone = iconeCategoria(categoria.nome);
             const ativa = !buscaAtiva && categoriaAbertaId === categoria.id;
@@ -113,17 +110,11 @@ export function CatalogoPdv({
                 type="button"
                 key={categoria.id}
                 aria-expanded={ativa}
-                onPointerEnter={(evento) => {
-                  if (evento.pointerType === "mouse") {
-                    setBusca("");
-                    setCategoriaAbertaId(categoria.id);
-                  }
-                }}
                 onClick={() => {
                   setBusca("");
                   setCategoriaAbertaId((atual) => (atual === categoria.id ? null : categoria.id));
                 }}
-                className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl px-3 py-2 text-xs font-bold transition cursor-pointer ${
+                className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl px-3 py-2 text-xs font-bold transition cursor-pointer ${
                   ativa
                     ? "bg-[#7f5f24] text-white shadow-sm"
                     : "bg-white text-[#3d3529] border border-[#e3dbcb] hover:bg-[#f2ebdc]"
@@ -136,7 +127,7 @@ export function CatalogoPdv({
           })}
         </nav>
 
-        <label className="relative flex w-full sm:w-56 items-center">
+        <label className="relative flex w-44 shrink-0 sm:w-56 items-center">
           <Search size={16} className="pointer-events-none absolute left-3 text-[#8a7f6d]" aria-hidden="true" />
           <input
             aria-label="Buscar produto no cardápio"
