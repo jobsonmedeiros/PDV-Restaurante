@@ -62,7 +62,7 @@ strong { font-weight:650; } .sobretitulo { font-size:12px; font-weight:700; lett
 .fundo-login::after { content:""; position:absolute; inset:0; background:linear-gradient(90deg,#1f1e1cf2 0%,#171a1dd9 34%,#171a1d8c 53%,#171a1d1c 78%,#171a1d08 100%); }
 .acesso-login { width:min(100%,440px); margin:auto 0 auto clamp(0px,4vw,64px); padding:14px 20px; color:var(--foreground); background:#f9f7ef; border:1px solid #fff9; border-radius:18px; box-shadow:0 16px 48px #1d1c1a55; }
 .marca-login { display:flex; align-items:center; flex-direction:column; gap:4px; margin:0 auto 4px; }
-.logo-chef-moldura { position:relative; width:96px; height:96px; overflow:hidden; border:2px solid #d4af52; border-radius:50%; background:#15120d; box-shadow:0 3px 18px #f59e0b33; }
+.logo-chef-moldura { position:relative; width:96px; height:96px; overflow:visible; border:none; border-radius:0; background:transparent; box-shadow:none; }
 .logo-chef-login { width:100%; height:100%; object-fit:contain; }
 .acesso-login h1 { margin:0; color:#8a5a18; text-align:center; font-size:11px; font-weight:650; line-height:1.35; letter-spacing:.2em; text-transform:uppercase; }
 .acesso-login>.instrucao-login { max-width:none; margin:0 auto 5px; color:#676051; text-align:center; font-size:11px; line-height:1.3; white-space:nowrap; }
