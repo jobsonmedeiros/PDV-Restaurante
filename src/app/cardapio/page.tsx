@@ -246,7 +246,7 @@ export default function CardapioPublicoPage() {
         <div className="mx-auto flex max-w-4xl items-center justify-between gap-4 px-4 py-5">
           <div className="flex items-center gap-3">
             <div className="h-12 w-12 shrink-0 overflow-hidden rounded-full">
-              <img src="/logo-chef-login.jpg" alt="Restaurante do Chef" className="h-full w-full scale-125 object-cover" />
+              <img src="/logo-chef.png" alt="Restaurante do Chef" className="h-full w-full scale-125 object-cover" />
             </div>
             <div>
               <h1 className="text-xl font-bold tracking-tight">Restaurante do Chef</h1>

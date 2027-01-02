@@ -186,7 +186,7 @@ export default function PaginaLogin() {
           <div className="logo-chef-moldura">
             <Image
               className="logo-chef-login"
-              src="/logo-chef-login.jpg"
+              src="/logo-chef.png"
               alt="Logo Restaurante do Chef"
               fill
               sizes="160px"
