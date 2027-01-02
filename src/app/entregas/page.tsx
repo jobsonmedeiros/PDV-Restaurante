@@ -201,6 +201,76 @@ export default function EntregasPage() {
     window.open(url, "_blank", "noopener,noreferrer");
   }
 
+  function enviarRotaWhatsAppFormulario() {
+    const todas = [
+      {
+        clienteNome,
+        endereco,
+        bairro,
+        descricaoPedido,
+        valorItensTexto,
+        taxaEntregaTexto,
+        formaPagamento,
+        trocoParaTexto,
+      },
+      ...paradasExtras.map((p) => ({
+        clienteNome: p.clienteNome,
+        endereco: p.endereco,
+        bairro: p.bairro,
+        descricaoPedido: p.descricaoPedido,
+        valorItensTexto: p.valorItensTexto,
+        taxaEntregaTexto: p.taxaEntregaTexto,
+        formaPagamento: p.formaPagamento,
+        trocoParaTexto: p.trocoParaTexto,
+      })),
+    ].filter((d) => d.endereco.trim() && d.bairro.trim());
+
+    if (todas.length === 0) {
+      setAviso("Preencha endereço e bairro da primeira entrega para enviar no WhatsApp.");
+      return;
+    }
+
+    const origem = encodeURIComponent(ORIGEM_RESTAURANTE);
+    const paradas = todas
+      .map((d) => encodeURIComponent(`${d.endereco}, ${d.bairro}, João Pessoa - PB`))
+      .join("|");
+    const urlMaps = `https://www.google.com/maps/dir/?api=1&origin=${origem}&destination=${origem}&waypoints=${paradas}&travelmode=two_wheeler`;
+
+    const linhas = todas.map((d, i) => {
+      const pgto =
+        d.formaPagamento === "DINHEIRO"
+          ? `DINHEIRO${d.trocoParaTexto.trim() ? ` (troco p/ R$ ${d.trocoParaTexto.trim()})` : ""}`
+          : d.formaPagamento;
+      const cliente = d.clienteNome.trim() || `Cliente ${i + 1}`;
+      const valor = CalculadoraFinanceira.converterTextoParaCentavos(d.valorItensTexto || "0");
+      const taxa = CalculadoraFinanceira.converterTextoParaCentavos(d.taxaEntregaTexto || "0");
+      const total = valor + taxa;
+      const totalTexto = total > 0 ? ` | ${CalculadoraFinanceira.formatarMoedaBRL(total)}` : "";
+      return `${i + 1}. *${cliente}* — ${d.endereco} (${d.bairro})${totalTexto} - ${pgto}`;
+    });
+
+    const texto = [
+      "*Rota de Entregas — Restaurante do Chef*",
+      ...(nomeEntregador.trim() ? [`*Motoboy:* ${nomeEntregador.trim()}`] : []),
+      "",
+      ...linhas,
+      "",
+      "*Abrir rota completa no Google Maps (ida e volta):*",
+      urlMaps,
+    ].join("\n");
+
+    const motoboy = (painel?.motoboys ?? []).find(
+      (m) => m.nome.trim().toLowerCase() === nomeEntregador.trim().toLowerCase()
+    );
+    const digitos = (motoboy?.telefone ?? "").replace(/\D/g, "");
+    const numeroWa = digitos.length >= 10 && digitos.length <= 11 ? `55${digitos}` : digitos;
+    const urlWa = numeroWa
+      ? `https://wa.me/${numeroWa}?text=${encodeURIComponent(texto)}`
+      : `https://wa.me/?text=${encodeURIComponent(texto)}`;
+
+    window.open(urlWa, "_blank", "noopener,noreferrer");
+  }
+
   async function mudarStatus(id: string, status: StatusEntrega, entregador?: string) {
     setSalvando(true);
     try {
@@ -606,6 +676,13 @@ export default function EntregasPage() {
               className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl border border-[#2f6f44] bg-[#eef7f0] px-4 text-sm font-bold text-[#2f6f44] hover:bg-[#dfefe3] cursor-pointer"
             >
               Ver rota no Maps
+            </button>
+            <button
+              type="button"
+              onClick={enviarRotaWhatsAppFormulario}
+              className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl bg-[#25D366] px-4 text-sm font-bold text-white hover:bg-[#1fb858] cursor-pointer"
+            >
+              Enviar p/ WhatsApp
             </button>
           </div>
         </form>
