@@ -34,10 +34,13 @@ function formatarCentavosInput(centavos: number) {
   return (centavos / 100).toFixed(2).replace(".", ",");
 }
 
+const ORIGEM_RESTAURANTE = "Av. Pres. Nilo Peçanha, 692 - Bessa, João Pessoa - PB, 58035-200";
+
 export default function EntregasPage() {
   const [painel, setPainel] = useState<PainelEntregas | null>(null);
   const [aviso, setAviso] = useState("");
   const [salvando, setSalvando] = useState(false);
+  const [idsRota, setIdsRota] = useState<string[]>([]);
 
   // Form nova entrega
   const [clienteNome, setClienteNome] = useState("");
@@ -118,6 +121,50 @@ export default function EntregasPage() {
     } finally {
       setSalvando(false);
     }
+  }
+
+  function alternarEntregaNaRota(id: string) {
+    setIdsRota((atual) =>
+      atual.includes(id) ? atual.filter((item) => item !== id) : [...atual, id]
+    );
+  }
+
+  function gerarUrlRotaMaps(selecionadas: PainelEntregas["entregas"]) {
+    const origem = encodeURIComponent(ORIGEM_RESTAURANTE);
+    const paradas = selecionadas
+      .map((e) => encodeURIComponent(`${e.endereco}, ${e.bairro}, João Pessoa - PB`))
+      .join("|");
+    return `https://www.google.com/maps/dir/?api=1&origin=${origem}&destination=${origem}&waypoints=${paradas}&travelmode=two_wheeler`;
+  }
+
+  function abrirRotaNoMaps() {
+    if (!painel) return;
+    const selecionadas = painel.entregas.filter((e) => idsRota.includes(e.id));
+    if (selecionadas.length === 0) return;
+    window.open(gerarUrlRotaMaps(selecionadas), "_blank", "noopener,noreferrer");
+  }
+
+  function enviarRotaWhatsApp() {
+    if (!painel) return;
+    const selecionadas = painel.entregas.filter((e) => idsRota.includes(e.id));
+    if (selecionadas.length === 0) return;
+    const urlMaps = gerarUrlRotaMaps(selecionadas);
+    const linhas = selecionadas.map((e, i) => {
+      const pgto =
+        e.formaPagamento === "DINHEIRO"
+          ? `DINHEIRO${e.trocoParaCentavos ? ` (troco p/ ${CalculadoraFinanceira.formatarMoedaBRL(e.trocoParaCentavos)})` : ""}`
+          : e.formaPagamento;
+      return `${i + 1}. *${e.clienteNome}* — ${e.endereco} (${e.bairro}) | ${CalculadoraFinanceira.formatarMoedaBRL(e.valorTotalCentavos)} - ${pgto}`;
+    });
+    const texto = [
+      "*Rota de Entregas — Restaurante do Chef*",
+      "",
+      ...linhas,
+      "",
+      "*Abrir rota completa no Google Maps (ida e volta):*",
+      urlMaps,
+    ].join("\n");
+    window.open(`https://wa.me/?text=${encodeURIComponent(texto)}`, "_blank", "noopener,noreferrer");
   }
 
   async function alternarDinheiroRecebido(id: string, recebido: boolean) {
@@ -364,7 +411,38 @@ export default function EntregasPage() {
 
       {painel && (
         <section className="nao-imprimir space-y-2 rounded-2xl border border-[#e5dcc8] bg-[#fffdf8] p-4">
-          <h2 className="text-base font-bold text-[#1f1c17]">Entregas de hoje ({painel.entregas.length})</h2>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-base font-bold text-[#1f1c17]">Entregas de hoje ({painel.entregas.length})</h2>
+            {idsRota.length > 0 && (
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="rounded-full bg-indigo-50 px-2.5 py-1 text-xs font-bold text-indigo-800">
+                  {idsRota.length} na rota
+                </span>
+                <button
+                  type="button"
+                  onClick={abrirRotaNoMaps}
+                  className="inline-flex items-center gap-1 rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-bold text-white cursor-pointer hover:bg-indigo-700"
+                >
+                  Abrir rota no Maps
+                </button>
+                <button
+                  type="button"
+                  onClick={enviarRotaWhatsApp}
+                  style={{ backgroundColor: "#25D366", color: "#0b2e13" }}
+                  className="inline-flex items-center gap-1 rounded-lg px-3 py-1.5 text-xs font-extrabold cursor-pointer hover:brightness-95"
+                >
+                  Enviar no WhatsApp
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setIdsRota([])}
+                  className="rounded-lg border border-[#dfd5c0] bg-white px-2.5 py-1.5 text-xs font-bold text-[#4d4435] cursor-pointer"
+                >
+                  Limpar
+                </button>
+              </div>
+            )}
+          </div>
           {painel.entregas.length === 0 ? (
             <p className="text-sm text-[#6a604e]">Nenhuma entrega registrada hoje.</p>
           ) : (
@@ -400,6 +478,19 @@ export default function EntregasPage() {
                     </p>
                   </div>
                   <div className="flex flex-wrap gap-1.5">
+                    {e.status !== "ENTREGUE" && e.status !== "CANCELADA" && (
+                      <button
+                        type="button"
+                        onClick={() => alternarEntregaNaRota(e.id)}
+                        className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1.5 text-xs font-bold cursor-pointer ${
+                          idsRota.includes(e.id)
+                            ? "border-indigo-600 bg-indigo-600 text-white"
+                            : "border-indigo-200 bg-indigo-50 text-indigo-800 hover:bg-indigo-100"
+                        }`}
+                      >
+                        {idsRota.includes(e.id) ? "✓ Na rota" : "+ Rota"}
+                      </button>
+                    )}
                     {e.formaPagamento === "DINHEIRO" && e.status !== "CANCELADA" && (
                       e.dinheiroRecebido ? (
                         <button
