@@ -18,9 +18,9 @@ import type {
 } from '@prisma/orm-postgres/contract-types';
 
 export type StorageHash =
-  StorageHashBase<'91cfac0e1d9f045f507142a308f78e41699ffd1715c321cdbe5e10fda8878976'>;
+  StorageHashBase<'61eba16f25d605caeec3c752608d290c1dbb129e1f77e522fe98bef7908b1599'>;
 export type ExecutionHash =
-  ExecutionHashBase<'43d13de0f9a0a0a6f7c47c408c8c7e8511f34d869cf085b399d92c18b26199a6'>;
+  ExecutionHashBase<'d3b5eabe27f280be88093b6c58785690ea0efa8479d925b85b4ebebdb19a0ac2'>;
 export type ProfileHash =
   ProfileHashBase<'3916f444a8a17ad749191acf9e08dad97d1a327b88c2f1d45d12f240296aa8b2'>;
 
@@ -523,8 +523,10 @@ export namespace Models {
     entregueEm: FieldOutputTypes['public']['EntregaPropria']['entregueEm'];
     formaPagamento: FieldOutputTypes['public']['EntregaPropria']['formaPagamento'];
     id: FieldOutputTypes['public']['EntregaPropria']['id'];
+    kmRodadosDecimos: FieldOutputTypes['public']['EntregaPropria']['kmRodadosDecimos'];
     nomeEntregador: FieldOutputTypes['public']['EntregaPropria']['nomeEntregador'];
     observacao: FieldOutputTypes['public']['EntregaPropria']['observacao'];
+    precoGasolinaCentavos: FieldOutputTypes['public']['EntregaPropria']['precoGasolinaCentavos'];
     saiuEm: FieldOutputTypes['public']['EntregaPropria']['saiuEm'];
     sincronizado: FieldOutputTypes['public']['EntregaPropria']['sincronizado'];
     sincronizadoEm: FieldOutputTypes['public']['EntregaPropria']['sincronizadoEm'];
@@ -584,6 +586,19 @@ export namespace Models {
     numero: FieldOutputTypes['public']['Mesa']['numero'];
     comandas: public_Comanda[];
     readonly [RelationKeys]?: 'comandas';
+  };
+  export type public_Motoboy = {
+    ativo: FieldOutputTypes['public']['Motoboy']['ativo'];
+    criadoEm: FieldOutputTypes['public']['Motoboy']['criadoEm'];
+    endereco: FieldOutputTypes['public']['Motoboy']['endereco'];
+    id: FieldOutputTypes['public']['Motoboy']['id'];
+    kmPorLitroDecimos: FieldOutputTypes['public']['Motoboy']['kmPorLitroDecimos'];
+    motoMarca: FieldOutputTypes['public']['Motoboy']['motoMarca'];
+    motoModelo: FieldOutputTypes['public']['Motoboy']['motoModelo'];
+    motoPlaca: FieldOutputTypes['public']['Motoboy']['motoPlaca'];
+    nome: FieldOutputTypes['public']['Motoboy']['nome'];
+    telefone: FieldOutputTypes['public']['Motoboy']['telefone'];
+    readonly [RelationKeys]?: never;
   };
   export type public_MovimentacaoCaixa = {
     criadoEm: FieldOutputTypes['public']['MovimentacaoCaixa']['criadoEm'];
@@ -720,6 +735,7 @@ export declare const models: {
     ItemComanda: Models.public_ItemComanda;
     LogAuditoria: Models.public_LogAuditoria;
     Mesa: Models.public_Mesa;
+    Motoboy: Models.public_Motoboy;
     MovimentacaoCaixa: Models.public_MovimentacaoCaixa;
     MovimentacaoEstoque: Models.public_MovimentacaoEstoque;
     Pagamento: Models.public_Pagamento;
@@ -1317,6 +1333,12 @@ type ContractBase = Omit<
                   readonly nullable: false;
                   readonly many: false;
                 };
+                readonly kmRodadosDecimos: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
                 readonly nomeEntregador: {
                   readonly dataType: 'pg/text';
                   readonly codecId: 'pg/text@1';
@@ -1326,6 +1348,12 @@ type ContractBase = Omit<
                 readonly observacao: {
                   readonly dataType: 'pg/text';
                   readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly precoGasolinaCentavos: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
                   readonly nullable: true;
                   readonly many: false;
                 };
@@ -1794,6 +1822,84 @@ type ContractBase = Omit<
               };
               primaryKey: { readonly columns: readonly ['id'] };
               uniques: readonly [{ readonly columns: readonly ['numero'] }];
+              indexes: readonly [];
+              foreignKeys: readonly [];
+            };
+            readonly Motoboy: {
+              columns: {
+                readonly ativo: {
+                  readonly dataType: 'pg/bool';
+                  readonly codecId: 'pg/bool@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/bool@1', true>;
+                  };
+                  readonly many: false;
+                };
+                readonly criadoEm: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly nullable: false;
+                  readonly default: { readonly kind: 'function'; readonly expression: 'now()' };
+                  readonly typeParams: { readonly precision: 3 };
+                  readonly many: false;
+                };
+                readonly endereco: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly id: {
+                  readonly dataType: 'pg/uuid';
+                  readonly codecId: 'pg/uuid@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly kmPorLitroDecimos: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/int4@1', 350>;
+                  };
+                  readonly many: false;
+                };
+                readonly motoMarca: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly motoModelo: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly motoPlaca: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly nome: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly telefone: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+              };
+              primaryKey: { readonly columns: readonly ['id'] };
+              uniques: readonly [{ readonly columns: readonly ['nome'] }];
               indexes: readonly [];
               foreignKeys: readonly [];
             };
@@ -2595,6 +2701,7 @@ type ContractBase = Omit<
       readonly model: 'LogAuditoria';
     };
     readonly Mesa: { readonly namespace: 'public' & NamespaceId; readonly model: 'Mesa' };
+    readonly Motoboy: { readonly namespace: 'public' & NamespaceId; readonly model: 'Motoboy' };
     readonly MovimentacaoCaixa: {
       readonly namespace: 'public' & NamespaceId;
       readonly model: 'MovimentacaoCaixa';
@@ -3098,6 +3205,10 @@ type ContractBase = Omit<
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/uuid@1' };
               };
+              readonly kmRodadosDecimos: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
               readonly nomeEntregador: {
                 readonly nullable: true;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
@@ -3105,6 +3216,10 @@ type ContractBase = Omit<
               readonly observacao: {
                 readonly nullable: true;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly precoGasolinaCentavos: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
               };
               readonly saiuEm: {
                 readonly nullable: true;
@@ -3164,8 +3279,10 @@ type ContractBase = Omit<
                 readonly entregueEm: { readonly column: 'entregueEm' };
                 readonly formaPagamento: { readonly column: 'formaPagamento' };
                 readonly id: { readonly column: 'id' };
+                readonly kmRodadosDecimos: { readonly column: 'kmRodadosDecimos' };
                 readonly nomeEntregador: { readonly column: 'nomeEntregador' };
                 readonly observacao: { readonly column: 'observacao' };
+                readonly precoGasolinaCentavos: { readonly column: 'precoGasolinaCentavos' };
                 readonly saiuEm: { readonly column: 'saiuEm' };
                 readonly sincronizado: { readonly column: 'sincronizado' };
                 readonly sincronizadoEm: { readonly column: 'sincronizadoEm' };
@@ -3483,6 +3600,71 @@ type ContractBase = Omit<
                 readonly ativa: { readonly column: 'ativa' };
                 readonly id: { readonly column: 'id' };
                 readonly numero: { readonly column: 'numero' };
+              };
+            };
+          };
+          readonly Motoboy: {
+            readonly fields: {
+              readonly ativo: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/bool@1' };
+              };
+              readonly criadoEm: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly typeParams: { readonly precision: 3 };
+                };
+              };
+              readonly endereco: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly id: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/uuid@1' };
+              };
+              readonly kmPorLitroDecimos: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly motoMarca: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly motoModelo: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly motoPlaca: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly nome: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly telefone: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+            };
+            readonly relations: Record<string, never>;
+            readonly storage: {
+              readonly table: 'Motoboy';
+              readonly namespaceId: 'public';
+              readonly fields: {
+                readonly ativo: { readonly column: 'ativo' };
+                readonly criadoEm: { readonly column: 'criadoEm' };
+                readonly endereco: { readonly column: 'endereco' };
+                readonly id: { readonly column: 'id' };
+                readonly kmPorLitroDecimos: { readonly column: 'kmPorLitroDecimos' };
+                readonly motoMarca: { readonly column: 'motoMarca' };
+                readonly motoModelo: { readonly column: 'motoModelo' };
+                readonly motoPlaca: { readonly column: 'motoPlaca' };
+                readonly nome: { readonly column: 'nome' };
+                readonly telefone: { readonly column: 'telefone' };
               };
             };
           };
@@ -4444,6 +4626,14 @@ type ContractBase = Omit<
           readonly onCreate: { readonly id: 'uuidv4'; readonly kind: 'generator' };
           readonly ref: {
             readonly entry: 'EntregaPropria';
+            readonly field: 'id';
+            readonly namespace: 'public';
+          };
+        },
+        {
+          readonly onCreate: { readonly id: 'uuidv4'; readonly kind: 'generator' };
+          readonly ref: {
+            readonly entry: 'Motoboy';
             readonly field: 'id';
             readonly namespace: 'public';
           };

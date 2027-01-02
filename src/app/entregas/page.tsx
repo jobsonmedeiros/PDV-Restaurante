@@ -4,6 +4,7 @@ import { Motorbike, Printer, Plus, Trash2, CheckCircle2, Clock, XCircle } from "
 import {
   atualizarStatusEntregaAction,
   confirmarDinheiroRecebidoAction,
+  atualizarKmEntregaAction,
   carregarPainelEntregasAction,
   criarEntregaAction,
   removerTaxaBairroAction,
@@ -12,6 +13,7 @@ import {
   type StatusEntrega,
 } from "@/actions/entregas";
 import { CalculadoraFinanceira } from "@/domain/services/CalculadoraFinanceira";
+import { PainelMotoboys } from "@/presentation/components/entregas/PainelMotoboys";
 
 type PainelEntregas = Awaited<ReturnType<typeof carregarPainelEntregasAction>>;
 
@@ -41,6 +43,8 @@ export default function EntregasPage() {
   const [aviso, setAviso] = useState("");
   const [salvando, setSalvando] = useState(false);
   const [idsRota, setIdsRota] = useState<string[]>([]);
+  const [precoGasolinaTexto, setPrecoGasolinaTexto] = useState("6,19");
+  const [kmRascunho, setKmRascunho] = useState<Record<string, string>>({});
 
   // Form nova entrega
   const [clienteNome, setClienteNome] = useState("");
@@ -165,6 +169,26 @@ export default function EntregasPage() {
       urlMaps,
     ].join("\n");
     window.open(`https://wa.me/?text=${encodeURIComponent(texto)}`, "_blank", "noopener,noreferrer");
+  }
+
+  async function salvarKmEntrega(id: string) {
+    const kmTexto = kmRascunho[id] ?? "";
+    if (!kmTexto.trim()) return;
+    setSalvando(true);
+    setAviso("");
+    try {
+      const r = await atualizarKmEntregaAction({
+        id,
+        kmRodadosTexto: kmTexto,
+        precoGasolinaTexto,
+      });
+      if (!r.sucesso) setAviso(r.erro || "Não foi possível salvar a quilometragem.");
+      await carregar();
+    } catch {
+      setAviso("Erro ao salvar a quilometragem.");
+    } finally {
+      setSalvando(false);
+    }
   }
 
   async function alternarDinheiroRecebido(id: string, recebido: boolean) {
@@ -410,6 +434,14 @@ export default function EntregasPage() {
       </div>
 
       {painel && (
+        <>
+        <PainelMotoboys
+          motoboys={painel.motoboys}
+          precoGasolinaTexto={precoGasolinaTexto}
+          aoMudarPrecoGasolina={setPrecoGasolinaTexto}
+          aoRecarregar={carregar}
+          aoAviso={setAviso}
+        />
         <section className="nao-imprimir space-y-2 rounded-2xl border border-[#e5dcc8] bg-[#fffdf8] p-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="text-base font-bold text-[#1f1c17]">Entregas de hoje ({painel.entregas.length})</h2>
@@ -474,10 +506,28 @@ export default function EntregasPage() {
                     <p className="text-xs text-[#6a604e]">
                       {e.descricaoPedido} — <strong>{CalculadoraFinanceira.formatarMoedaBRL(e.valorTotalCentavos)}</strong> ({e.formaPagamento}
                       {e.trocoParaCentavos ? `, troco p/ ${CalculadoraFinanceira.formatarMoedaBRL(e.trocoParaCentavos)}` : ""})
-                      {e.nomeEntregador ? ` · Motoboy: ${e.nomeEntregador}` : ""}
+                      {e.nomeEntregador ? ` · Motoboy: ${e.nomeEntregador}` : ""}{e.kmRodadosDecimos ? ` · ${(e.kmRodadosDecimos / 10).toLocaleString("pt-BR", { minimumFractionDigits: 1 })} km` : ""}
                     </p>
                   </div>
-                  <div className="flex flex-wrap gap-1.5">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {e.status !== "CANCELADA" && (
+                      <div className="inline-flex items-center gap-1 rounded-lg border border-[#dfd5c0] bg-[#faf6ed] px-1.5 py-1">
+                        <input
+                          value={kmRascunho[e.id] ?? (e.kmRodadosDecimos ? (e.kmRodadosDecimos / 10).toString().replace(".", ",") : "")}
+                          onChange={(ev) => setKmRascunho((prev) => ({ ...prev, [e.id]: ev.target.value }))}
+                          placeholder="km"
+                          title="Km total ida e volta (do Google Maps)"
+                          className="w-12 rounded border border-[#dfd5c0] bg-white px-1.5 py-0.5 text-[11px]"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => salvarKmEntrega(e.id)}
+                          className="rounded bg-[#7c5c1e] px-1.5 py-0.5 text-[11px] font-bold text-white cursor-pointer"
+                        >
+                          OK
+                        </button>
+                      </div>
+                    )}
                     {e.status !== "ENTREGUE" && e.status !== "CANCELADA" && (
                       <button
                         type="button"
@@ -531,6 +581,7 @@ export default function EntregasPage() {
             </div>
           )}
         </section>
+              </>
       )}
 
       {painel && (
@@ -556,6 +607,7 @@ export default function EntregasPage() {
                   <th className="py-2">Entregas</th>
                   <th className="py-2">Dinheiro pendente</th>
                   <th className="py-2">Dinheiro recebido</th>
+                  <th className="py-2">Km / Gasolina</th>
                   <th className="py-2">Total pedidos</th>
                   <th className="py-2 text-right">Taxas a pagar</th>
                 </tr>
@@ -567,6 +619,7 @@ export default function EntregasPage() {
                     <td className="py-2">{a.quantidadeEntregas}</td>
                     <td className="py-2 font-semibold text-amber-800">{CalculadoraFinanceira.formatarMoedaBRL(a.dinheiroPendenteCentavos)}</td>
                     <td className="py-2 font-semibold text-emerald-700">{CalculadoraFinanceira.formatarMoedaBRL(a.dinheiroRecebidoCentavos)}</td>
+                    <td className="py-2 text-xs text-[#4d4435]">{(a.totalKmDecimos / 10).toLocaleString("pt-BR", { minimumFractionDigits: 1 })} km · <strong className="text-[#7c5c1e]">{CalculadoraFinanceira.formatarMoedaBRL(a.custoGasolinaCentavos)}</strong></td>
                     <td className="py-2">{CalculadoraFinanceira.formatarMoedaBRL(a.totalPedidosCentavos)}</td>
                     <td className="py-2 text-right font-extrabold text-[#7c5c1e]">
                       {CalculadoraFinanceira.formatarMoedaBRL(a.totalTaxasCentavos)}

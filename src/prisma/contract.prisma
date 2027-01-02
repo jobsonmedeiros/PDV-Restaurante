@@ -329,6 +329,22 @@ model EntregaPropria {
   sincronizadoEm      DateTime?
   dinheiroRecebido    Boolean               @default(false)
   dinheiroRecebidoEm  DateTime?
+  kmRodadosDecimos      Int?
+  precoGasolinaCentavos Int?
   @@index([criadoEm])
   @@index([status])
+}
+
+
+model Motoboy {
+  id                Uuid     @id @onCreate(uuid())
+  nome              String   @unique
+  telefone          String?
+  endereco          String?
+  motoMarca         String?
+  motoModelo        String?
+  motoPlaca         String?
+  kmPorLitroDecimos Int      @default(350)
+  ativo             Boolean  @default(true)
+  criadoEm          DateTime @default(now())
 }

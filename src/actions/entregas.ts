@@ -23,6 +23,13 @@ function fimDoDiaSaoPaulo(): Date {
   return new Date(`${agoraSp}T23:59:59.999-03:00`);
 }
 
+function converterTextoParaDecimos(texto: string): number {
+  const limpo = texto.trim().replace(/\./g, "").replace(",", ".");
+  const numero = Number(limpo);
+  if (!Number.isFinite(numero) || numero <= 0) return 0;
+  return Math.round(numero * 10);
+}
+
 export interface AcertoMotoboy {
   nomeEntregador: string;
   quantidadeEntregas: number;
@@ -31,6 +38,9 @@ export interface AcertoMotoboy {
   totalDinheiroCentavos: number;
   dinheiroPendenteCentavos: number;
   dinheiroRecebidoCentavos: number;
+  totalKmDecimos: number;
+  custoGasolinaCentavos: number;
+  kmPorLitroDecimos: number;
 }
 
 export async function carregarPainelEntregasAction() {
@@ -38,10 +48,12 @@ export async function carregarPainelEntregasAction() {
   const inicio = inicioDoDiaSaoPaulo();
   const fim = fimDoDiaSaoPaulo();
 
-  const [taxasRaw, entregasRaw] = await Promise.all([
+  const [taxasRaw, entregasRaw, motoboysRaw] = await Promise.all([
     db.orm.public.TaxaEntregaPorBairro.where({ ativa: true }).orderBy((t) => t.bairro.asc()).all(),
     db.orm.public.EntregaPropria.orderBy((e) => e.criadoEm.desc()).all(),
+    db.orm.public.Motoboy.where({ ativo: true }).orderBy((m) => m.nome.asc()).all(),
   ]);
+  const mapaMotoboys = new Map(motoboysRaw.map((m) => [m.nome.trim().toLowerCase(), m]));
 
   const entregasDoDia = entregasRaw.filter(
     (e) => e.criadoEm.getTime() >= inicio.getTime() && e.criadoEm.getTime() <= fim.getTime()
@@ -54,6 +66,9 @@ export async function carregarPainelEntregasAction() {
   let totalTaxasCentavos = 0;
   let totalEntregues = 0;
 
+  for (const m of motoboysRaw) {
+    if (m.nome.trim()) nomesEntregadoresSet.add(m.nome.trim());
+  }
   for (const e of entregasRaw) {
     if (e.nomeEntregador?.trim()) nomesEntregadoresSet.add(e.nomeEntregador.trim());
   }
@@ -74,6 +89,9 @@ export async function carregarPainelEntregasAction() {
       totalDinheiroCentavos: 0,
       dinheiroPendenteCentavos: 0,
       dinheiroRecebidoCentavos: 0,
+      totalKmDecimos: 0,
+      custoGasolinaCentavos: 0,
+      kmPorLitroDecimos: mapaMotoboys.get(nome.trim().toLowerCase())?.kmPorLitroDecimos ?? 350,
     };
     atual.quantidadeEntregas += 1;
     atual.totalTaxasCentavos += e.taxaEntregaCentavos;
@@ -86,11 +104,30 @@ export async function carregarPainelEntregasAction() {
         atual.dinheiroPendenteCentavos += e.valorTotalCentavos;
       }
     }
+    if (e.kmRodadosDecimos && e.kmRodadosDecimos > 0) {
+      atual.totalKmDecimos += e.kmRodadosDecimos;
+      const precoLitro = e.precoGasolinaCentavos ?? 0;
+      if (precoLitro > 0 && atual.kmPorLitroDecimos > 0) {
+        atual.custoGasolinaCentavos += Math.round(
+          (e.kmRodadosDecimos / atual.kmPorLitroDecimos) * precoLitro
+        );
+      }
+    }
     mapaEntregadores.set(nome, atual);
   }
 
   return {
     dataReferencia: new Date().toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" }),
+    motoboys: motoboysRaw.map((m) => ({
+      id: m.id,
+      nome: m.nome,
+      telefone: m.telefone,
+      endereco: m.endereco,
+      motoMarca: m.motoMarca,
+      motoModelo: m.motoModelo,
+      motoPlaca: m.motoPlaca,
+      kmPorLitroDecimos: m.kmPorLitroDecimos,
+    })),
     taxas: taxasRaw.map((t) => ({ id: t.id, bairro: t.bairro, valorCentavos: t.valorCentavos })),
     entregadoresSugeridos: Array.from(nomesEntregadoresSet).sort((a, b) =>
       a.localeCompare(b, "pt-BR", { sensitivity: "base" })
@@ -112,6 +149,8 @@ export async function carregarPainelEntregasAction() {
       status: e.status as StatusEntrega,
       dinheiroRecebido: Boolean(e.dinheiroRecebido),
       dinheiroRecebidoEm: e.dinheiroRecebidoEm ? e.dinheiroRecebidoEm.toISOString() : null,
+      kmRodadosDecimos: e.kmRodadosDecimos ?? null,
+      precoGasolinaCentavos: e.precoGasolinaCentavos ?? null,
       criadoEm: e.criadoEm.toISOString(),
     })),
     acertos: Array.from(mapaEntregadores.values()).sort((a, b) =>
@@ -305,6 +344,115 @@ export async function confirmarDinheiroRecebidoAction(dados: {
         valorTotalCentavos: entrega.valorTotalCentavos,
       });
 
+      return { sucesso: true as const };
+    });
+  });
+}
+
+
+export async function salvarMotoboyAction(dados: {
+  id?: string;
+  nome: string;
+  telefone?: string;
+  endereco?: string;
+  motoMarca?: string;
+  motoModelo?: string;
+  motoPlaca?: string;
+  kmPorLitroTexto: string;
+}) {
+  return executarAcao(async () => {
+    const operador = await exigirSessao(["GERENTE", "CAIXA"]);
+    const nome = validarTexto(dados.nome, "nome do motoboy", 80);
+    const kmPorLitroDecimos = converterTextoParaDecimos(dados.kmPorLitroTexto || "35");
+    if (kmPorLitroDecimos < 50 || kmPorLitroDecimos > 1000) {
+      throw new ErroRegra("Informe um consumo válido entre 5,0 e 100,0 km/L.");
+    }
+
+    const campos = {
+      nome,
+      telefone: dados.telefone?.trim().slice(0, 30) || null,
+      endereco: dados.endereco?.trim().slice(0, 180) || null,
+      motoMarca: dados.motoMarca?.trim().slice(0, 40) || null,
+      motoModelo: dados.motoModelo?.trim().slice(0, 60) || null,
+      motoPlaca: dados.motoPlaca?.trim().toUpperCase().slice(0, 12) || null,
+      kmPorLitroDecimos,
+      ativo: true,
+    };
+
+    return transacaoOperacional(async (transacao) => {
+      if (dados.id && PADRAO_UUID.test(dados.id)) {
+        await transacao.orm.public.Motoboy.where({ id: dados.id }).update(campos);
+        await registrarEventoComanda(transacao, operador.id, "GESTAO_MOTOBOY", {
+          operacao: "EDITAR",
+          id: dados.id,
+        });
+        return { sucesso: true as const };
+      }
+
+      const todos = await transacao.orm.public.Motoboy.all();
+      const existente = todos.find((m) => m.nome.trim().toLowerCase() === nome.toLowerCase());
+      if (existente) {
+        await transacao.orm.public.Motoboy.where({ id: existente.id }).update(campos);
+        await registrarEventoComanda(transacao, operador.id, "GESTAO_MOTOBOY", {
+          operacao: "REATIVAR_EDITAR",
+          id: existente.id,
+        });
+      } else {
+        await transacao.orm.public.Motoboy.create(campos);
+        await registrarEventoComanda(transacao, operador.id, "GESTAO_MOTOBOY", {
+          operacao: "CRIAR",
+          nome,
+        });
+      }
+      return { sucesso: true as const };
+    });
+  });
+}
+
+export async function desativarMotoboyAction(id: string) {
+  return executarAcao(async () => {
+    const operador = await exigirSessao(["GERENTE", "CAIXA"]);
+    if (!PADRAO_UUID.test(id)) throw new ErroRegra("Motoboy inválido.");
+    return transacaoOperacional(async (transacao) => {
+      await transacao.orm.public.Motoboy.where({ id }).update({ ativo: false });
+      await registrarEventoComanda(transacao, operador.id, "GESTAO_MOTOBOY", {
+        operacao: "DESATIVAR",
+        id,
+      });
+      return { sucesso: true as const };
+    });
+  });
+}
+
+export async function atualizarKmEntregaAction(dados: {
+  id: string;
+  kmRodadosTexto: string;
+  precoGasolinaTexto: string;
+}) {
+  return executarAcao(async () => {
+    const operador = await exigirSessao(["GERENTE", "CAIXA"]);
+    if (!PADRAO_UUID.test(dados.id)) throw new ErroRegra("Entrega inválida.");
+    const kmRodadosDecimos = converterTextoParaDecimos(dados.kmRodadosTexto);
+    if (kmRodadosDecimos <= 0 || kmRodadosDecimos > 5000) {
+      throw new ErroRegra("Informe uma quilometragem válida (ex.: 8,4).");
+    }
+    const precoGasolinaCentavos = CalculadoraFinanceira.converterTextoParaCentavos(
+      dados.precoGasolinaTexto || "0"
+    );
+    if (!Number.isSafeInteger(precoGasolinaCentavos) || precoGasolinaCentavos < 0) {
+      throw new ErroRegra("Informe um preço de gasolina válido (ex.: 6,19).");
+    }
+
+    return transacaoOperacional(async (transacao) => {
+      await transacao.orm.public.EntregaPropria.where({ id: dados.id }).update({
+        kmRodadosDecimos,
+        precoGasolinaCentavos,
+      });
+      await registrarEventoComanda(transacao, operador.id, "GESTAO_ENTREGA_KM", {
+        id: dados.id,
+        kmRodadosDecimos,
+        precoGasolinaCentavos,
+      });
       return { sucesso: true as const };
     });
   });

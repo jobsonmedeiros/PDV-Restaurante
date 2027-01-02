@@ -44,6 +44,10 @@
       "model": "Mesa",
       "namespace": "public"
     },
+    "Motoboy": {
+      "model": "Motoboy",
+      "namespace": "public"
+    },
     "MovimentacaoCaixa": {
       "model": "MovimentacaoCaixa",
       "namespace": "public"
@@ -1080,6 +1084,13 @@
                   "kind": "scalar"
                 }
               },
+              "kmRodadosDecimos": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              },
               "nomeEntregador": {
                 "nullable": true,
                 "type": {
@@ -1091,6 +1102,13 @@
                 "nullable": true,
                 "type": {
                   "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "precoGasolinaCentavos": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/int4@1",
                   "kind": "scalar"
                 }
               },
@@ -1202,11 +1220,17 @@
                 "id": {
                   "column": "id"
                 },
+                "kmRodadosDecimos": {
+                  "column": "kmRodadosDecimos"
+                },
                 "nomeEntregador": {
                   "column": "nomeEntregador"
                 },
                 "observacao": {
                   "column": "observacao"
+                },
+                "precoGasolinaCentavos": {
+                  "column": "precoGasolinaCentavos"
                 },
                 "saiuEm": {
                   "column": "saiuEm"
@@ -1728,6 +1752,120 @@
               },
               "namespaceId": "public",
               "table": "Mesa"
+            }
+          },
+          "Motoboy": {
+            "fields": {
+              "ativo": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/bool@1",
+                  "kind": "scalar"
+                }
+              },
+              "criadoEm": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 3
+                  }
+                }
+              },
+              "endereco": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "id": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/uuid@1",
+                  "kind": "scalar"
+                }
+              },
+              "kmPorLitroDecimos": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              },
+              "motoMarca": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "motoModelo": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "motoPlaca": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "nome": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "telefone": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              }
+            },
+            "relations": {},
+            "storage": {
+              "fields": {
+                "ativo": {
+                  "column": "ativo"
+                },
+                "criadoEm": {
+                  "column": "criadoEm"
+                },
+                "endereco": {
+                  "column": "endereco"
+                },
+                "id": {
+                  "column": "id"
+                },
+                "kmPorLitroDecimos": {
+                  "column": "kmPorLitroDecimos"
+                },
+                "motoMarca": {
+                  "column": "motoMarca"
+                },
+                "motoModelo": {
+                  "column": "motoModelo"
+                },
+                "motoPlaca": {
+                  "column": "motoPlaca"
+                },
+                "nome": {
+                  "column": "nome"
+                },
+                "telefone": {
+                  "column": "telefone"
+                }
+              },
+              "namespaceId": "public",
+              "table": "Motoboy"
             }
           },
           "MovimentacaoCaixa": {
@@ -3574,6 +3712,11 @@
                   "dataType": "pg/uuid",
                   "nullable": false
                 },
+                "kmRodadosDecimos": {
+                  "codecId": "pg/int4@1",
+                  "dataType": "pg/int4",
+                  "nullable": true
+                },
                 "nomeEntregador": {
                   "codecId": "pg/text@1",
                   "dataType": "pg/text",
@@ -3582,6 +3725,11 @@
                 "observacao": {
                   "codecId": "pg/text@1",
                   "dataType": "pg/text",
+                  "nullable": true
+                },
+                "precoGasolinaCentavos": {
+                  "codecId": "pg/int4@1",
+                  "dataType": "pg/int4",
                   "nullable": true
                 },
                 "saiuEm": {
@@ -4143,6 +4291,89 @@
                 {
                   "columns": [
                     "numero"
+                  ]
+                }
+              ]
+            },
+            "Motoboy": {
+              "columns": {
+                "ativo": {
+                  "codecId": "pg/bool@1",
+                  "dataType": "pg/bool",
+                  "default": {
+                    "kind": "literal",
+                    "value": true
+                  },
+                  "nullable": false
+                },
+                "criadoEm": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "dataType": "pg/timestamptz",
+                  "default": {
+                    "expression": "now()",
+                    "kind": "function"
+                  },
+                  "nullable": false,
+                  "typeParams": {
+                    "precision": 3
+                  }
+                },
+                "endereco": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": true
+                },
+                "id": {
+                  "codecId": "pg/uuid@1",
+                  "dataType": "pg/uuid",
+                  "nullable": false
+                },
+                "kmPorLitroDecimos": {
+                  "codecId": "pg/int4@1",
+                  "dataType": "pg/int4",
+                  "default": {
+                    "kind": "literal",
+                    "value": 350
+                  },
+                  "nullable": false
+                },
+                "motoMarca": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": true
+                },
+                "motoModelo": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": true
+                },
+                "motoPlaca": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": true
+                },
+                "nome": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": false
+                },
+                "telefone": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": true
+                }
+              },
+              "foreignKeys": [],
+              "indexes": [],
+              "primaryKey": {
+                "columns": [
+                  "id"
+                ]
+              },
+              "uniques": [
+                {
+                  "columns": [
+                    "nome"
                   ]
                 }
               ]
@@ -5130,10 +5361,10 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "91cfac0e1d9f045f507142a308f78e41699ffd1715c321cdbe5e10fda8878976"
+    "storageHash": "61eba16f25d605caeec3c752608d290c1dbb129e1f77e522fe98bef7908b1599"
   },
   "execution": {
-    "executionHash": "43d13de0f9a0a0a6f7c47c408c8c7e8511f34d869cf085b399d92c18b26199a6",
+    "executionHash": "d3b5eabe27f280be88093b6c58785690ea0efa8479d925b85b4ebebdb19a0ac2",
     "mutations": {
       "defaults": [
         {
@@ -5186,6 +5417,17 @@
           },
           "ref": {
             "entry": "EntregaPropria",
+            "field": "id",
+            "namespace": "public"
+          }
+        },
+        {
+          "onCreate": {
+            "id": "uuidv4",
+            "kind": "generator"
+          },
+          "ref": {
+            "entry": "Motoboy",
             "field": "id",
             "namespace": "public"
           }
