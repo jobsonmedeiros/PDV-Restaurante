@@ -58,6 +58,7 @@ export default function EntregasPage() {
   const [trocoParaTexto, setTrocoParaTexto] = useState("");
   const [nomeEntregador, setNomeEntregador] = useState("");
   const [observacao, setObservacao] = useState("");
+  const [confirmarCancelamentoId, setConfirmarCancelamentoId] = useState<string | null>(null);
   const [paradasExtras, setParadasExtras] = useState<Array<{
     chave: string;
     clienteNome: string;
@@ -877,9 +878,35 @@ export default function EntregasPage() {
                       </button>
                     )}
                     {e.status !== "CANCELADA" && e.status !== "ENTREGUE" && (
-                      <button type="button" onClick={() => mudarStatus(e.id, "CANCELADA")} className="inline-flex items-center gap-1 rounded-lg border border-red-200 bg-red-50 px-2.5 py-1.5 text-xs font-bold text-red-700 cursor-pointer">
-                        <XCircle size={13} /> Cancelar
-                      </button>
+                      confirmarCancelamentoId === e.id ? (
+                        <div className="inline-flex items-center gap-1">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setConfirmarCancelamentoId(null);
+                              mudarStatus(e.id, "CANCELADA");
+                            }}
+                            className="inline-flex items-center gap-1 rounded-lg bg-red-600 px-2.5 py-1.5 text-xs font-bold text-white cursor-pointer hover:bg-red-700"
+                          >
+                            Confirmar?
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setConfirmarCancelamentoId(null)}
+                            className="inline-flex items-center rounded-lg border border-[#dfd5c0] bg-white px-2.5 py-1.5 text-xs font-bold text-[#4d4435] cursor-pointer hover:bg-[#faf6ed]"
+                          >
+                            Voltar
+                          </button>
+                        </div>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => setConfirmarCancelamentoId(e.id)}
+                          className="inline-flex items-center gap-1 rounded-lg border border-red-200 bg-red-50 px-2.5 py-1.5 text-xs font-bold text-red-700 cursor-pointer hover:bg-red-100"
+                        >
+                          <XCircle size={13} /> Cancelar
+                        </button>
+                      )
                     )}
                   </div>
                 </article>
