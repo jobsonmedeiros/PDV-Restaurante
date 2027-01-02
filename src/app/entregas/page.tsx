@@ -337,6 +337,27 @@ export default function EntregasPage() {
                   <option key={n} value={n} />
                 ))}
               </datalist>
+              {(painel?.motoboys ?? []).length > 0 && (
+                <div className="mt-1.5 flex flex-wrap gap-1.5">
+                  {(painel?.motoboys ?? []).map((m) => {
+                    const ativo = nomeEntregador.trim().toLowerCase() === m.nome.trim().toLowerCase();
+                    return (
+                      <button
+                        key={m.id}
+                        type="button"
+                        onClick={() => setNomeEntregador(m.nome)}
+                        className={`rounded-full border px-2.5 py-0.5 text-[11px] font-semibold transition ${
+                          ativo
+                            ? "border-[#7c5c1e] bg-[#7c5c1e] text-white"
+                            : "border-[#dfd5c0] bg-[#faf6ed] text-[#4d4435] hover:border-[#7c5c1e]"
+                        }`}
+                      >
+                        {m.nome}{m.motoModelo ? ` · ${m.motoModelo}` : ""}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
             </label>
           </div>
 

@@ -175,7 +175,7 @@ export function PainelMotoboys({
         />
         <input
           value={motoPlaca}
-          onChange={(e) => setMotoPlaca(e.target.value)}
+          onChange={(e) => setMotoPlaca(e.target.value.toUpperCase().replace(/[^A-Z0-9-]/g, "").slice(0, 8))}
           placeholder="Placa (ex.: ABC-1D23)"
           className="rounded-lg border border-[#dfd5c0] bg-white px-3 py-2 text-xs uppercase"
         />
